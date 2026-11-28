@@ -4,11 +4,36 @@ Interface do Sistema de Monitoramento de Preços, Estoque e Compras, desenvolvid
 
 ## Requisitos
 
-- Node.js 24 LTS com npm.
+- Docker Desktop com Docker Compose para executar tudo em containers.
+- Node.js 24 LTS com npm apenas para desenvolvimento ou testes fora dos containers.
+
+## Executar com Docker
+
+Na raiz do repositório, copie `.env.example` para `.env` se ainda não existir e defina `DB_PASSWORD` com uma senha local. Depois:
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 180
+```
+
+Acesse **http://localhost:8088**. O frontend é compilado com Node.js 24 e servido pelo Nginx. Não é necessário executar npm no computador para usar esta opção.
+
+O navegador envia as requisições para `/api` no mesmo endereço. O Nginx as encaminha ao serviço `backend:8080` dentro da rede do Compose, preservando o caminho e o cabeçalho Host. Assim, a interface usa uma única origem para páginas e API.
+
+O healthcheck do frontend consulta `/api/products` pelo Nginx, verificando também a comunicação com o backend e o banco. A primeira inicialização pode demorar enquanto as imagens são baixadas e compiladas.
+
+Para mudar a porta da página, altere `FRONTEND_PORT` no `.env`, por exemplo para `8090`, e execute novamente o Compose. Não precisa alterar o código da API nem o CORS para acessar a interface pelo Nginx. `SERVER_PORT` controla somente a porta publicada da API; entre containers ela continua em `8080`.
+
+O build Docker ignora os arquivos `.env*` locais do frontend e usa `/api` como endereço da API. Configurações locais do Vite não são incluídas na imagem.
+
+O limite de envio no Nginx é 12 MB por requisição; a API mantém 10 MB por PDF e 11 MB por requisição. PDFs acima do limite são rejeitados.
+
+Instruções de logs, persistência e verificação do ambiente: [docs/execucao-docker.md](../docs/execucao-docker.md).
 
 ## Executar localmente
 
 Inicie a API e o PostgreSQL seguindo [backend/README.md](../backend/README.md). O frontend precisa da API para consultar e salvar registros.
+
+Se quiser executar apenas API e banco com Docker para desenvolver a interface pelo Vite, use `docker compose up --build -d db backend` na raiz.
 
 A partir da raiz do repositório:
 

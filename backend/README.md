@@ -31,6 +31,8 @@ Para parar os serviços, mantendo os dados:
 docker compose down
 ```
 
+O Compose também executa o frontend em http://localhost:8088. O Nginx encaminha `/api` ao backend na rede interna. Para executar apenas API e banco, use `docker compose up --build -d db backend`. Veja [Execução com Docker](../docs/execucao-docker.md).
+
 O frontend consulta e salva os cadastros nesta API. Na execução local pelo Vite, as requisições em `/api` são encaminhadas para a porta `8080`. Os registros antigos do navegador não são importados automaticamente.
 
 ## Executar sem container para a API

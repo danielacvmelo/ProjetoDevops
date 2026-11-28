@@ -93,7 +93,13 @@ O ambiente local será executado com Docker Compose.
 
 ## Execução e testes
 
-As instruções para executar e verificar cada parte estão em [frontend/README.md](frontend/README.md) e [backend/README.md](backend/README.md). O Docker Compose executa a API e o PostgreSQL; o frontend é iniciado separadamente com npm.
+O Docker Compose executa o frontend, a API e o PostgreSQL. Com Docker instalado e em execução, copie `.env.example` para `.env` se ele ainda não existir, defina `DB_PASSWORD` e execute na raiz:
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 180
+```
+
+Acesse **http://localhost:8088**. O passo a passo, os logs e a verificação de persistência estão em [Execução com Docker](docs/execucao-docker.md). As instruções para desenvolvimento e testes fora dos containers estão em [frontend/README.md](frontend/README.md) e [backend/README.md](backend/README.md).
 
 O ambiente deverá usar variáveis de ambiente para configurações de banco, portas e demais parâmetros. O arquivo `.env.example` documentará as variáveis necessárias, sem credenciais reais. Segredos não devem ser versionados.
 
