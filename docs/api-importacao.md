@@ -1,0 +1,85 @@
+# API de importação de PDFs
+
+A API usa Java/Spring Boot e PostgreSQL. A migração V2 adiciona importações, itens, vínculos e histórico. As migrações anteriores não foram alteradas nesta correção.
+
+## Formatos suportados
+
+O leitor reconhece os cabeçalhos dos dois PDFs originais do professor:
+- Ref. Interna / Produto / Unidade / Preço KG / Preço Fardo.
+- Descrição / ATACADO / VAREJO.
+
+Cada linha de produto gera dois itens, um por coluna de preço. A coluna comercial é preservada em packaging, sem inferir o tamanho físico da embalagem. A linha original é guardada em rawLine para conferência.
+
+Unidades e referências ausentes ficam vazias. Quantidade não informada permanece null. Um item sem unidade deve ser corrigido manualmente antes da confirmação. Em especial, 40G no nome não é usado para inventar uma unidade ou quantidade.
+
+O leitor não aceita mais o antigo formato fictício com ponto e vírgula. Não há OCR ou suporte universal a outras tabelas. Cabeçalho desconhecido ou ambíguo gera FALHA. Uma linha não reconhecida em um layout conhecido permanece pendente para correção.
+
+Veja [exemplos/README.md](exemplos/README.md) para o conteúdo dos originais e o roteiro de demonstração.
+
+## Endpoints
+
+| Método | Caminho | Uso |
+| --- | --- | --- |
+| POST | /api/imports | Multipart: supplierId e file |
+| GET | /api/imports | Listar tentativas; filtro opcional supplierId |
+| GET | /api/imports/{id} | Pré-visualização, itens, erros e resultados |
+| GET | /api/imports/{id}/file | Baixar os bytes originais do arquivo |
+| PUT | /api/imports/{id}/items/{itemId} | Corrigir e associar um item |
+| POST | /api/imports/{id}/confirm | Incorporar somente os preços válidos |
+| GET | /api/imports/history | Histórico; filtros productId, supplierId e importId |
+
+POST de arquivo retorna 201 e Location. Confira batch.status: recebimento não significa extração bem-sucedida. PDFs inválidos ou protegidos geram uma tentativa com FALHA; duplicados geram DUPLICADA e duplicateOf, sem novos itens ou preços. Fornecedor inexistente retorna 404.
+
+O detalhe contém batch, com os metadados, e items, com os itens extraídos. O binário não aparece no JSON. A quantidade de itens está em batch.itemCount. Os identificadores são UUID.
+
+## Correção e associação
+
+Envie todos os campos editáveis, por exemplo para um item do primeiro fornecedor:
+
+```json
+{
+  "reference": "1076",
+  "description": "ACUCAR DE COCO",
+  "unit": "KG",
+  "packaging": "Preço KG",
+  "quantity": null,
+  "price": 32.00,
+  "productId": "UUID-DO-PRODUTO-INTERNO"
+}
+```
+
+productId pode ser null para manter a associação pendente. Quantidade null é aceita; quantidade informada deve ser positiva. Preço ausente, zero ou negativo, identificação comercial incompleta e apresentações repetidas ficam pendentes.
+
+Preços aceitam duas casas decimais e quantidades três. Referência aceita 80 caracteres, descrição 300, unidade 30 e embalagem/modalidade 100.
+
+O vínculo confirmado manualmente é reutilizado apenas para mesmo fornecedor, referência, descrição, unidade e modalidade normalizados. Descrição divergente exige nova associação. Quando a unidade não consta do PDF original e foi completada pelo usuário, uma importação futura volta a exigir a confirmação da unidade; ela não é inferida automaticamente.
+
+## Confirmação e histórico
+
+Os itens válidos geram registros históricos e tornam-se imutáveis. Os pendentes continuam editáveis. Confirmar novamente incorpora apenas pendências corrigidas, sem duplicar preços já confirmados.
+
+Cada novo preço é comparado com o último válido do mesmo fornecedor e apresentação comercial. Itens ausentes em uma importação intermediária não são descontinuados. Primeira ocorrência é NOVO, sem percentual. Preço de venda e estoque dos produtos não são alterados.
+
+O histórico usa a ordem de confirmação, sem reordenação automática por data comercial do PDF.
+
+Classificações: PENDENTE, PRONTO, NOVO, AUMENTOU, DIMINUIU e SEM_ALTERACAO. PRONTO significa elegível; a comparação definitiva ocorre ao confirmar.
+
+Estados da importação: PENDENTE, PRONTA, PARCIAL, CONCLUIDA, FALHA e DUPLICADA. PARCIAL significa que houve preços confirmados mas restam itens pendentes.
+
+## Limites e operação
+
+Até 10 MB por arquivo, 11 MB por requisição, 100 páginas e 2000 itens por documento. O limite de multipart ocorre antes do controller e não cria tentativa persistida.
+
+A confirmação é transacional, com restrição de histórico único por item. As operações do mesmo fornecedor usam bloqueio transacional para manter a comparação consistente.
+
+Logs registram início, extração, duplicidade, falha e confirmação pelo identificador. Use docker compose logs -f backend.
+
+Os bytes originais ficam no banco, inclusive nas tentativas duplicadas. Não há exclusão de importações nesta etapa.
+
+## Testar
+
+Na pasta backend, execute mvn verify. Os testes leem os PDFs originais de docs/exemplos e usam H2 em modo PostgreSQL, com a mesma migração SQL. Confira também PostgreSQL e Docker Compose no ambiente de entrega.
+
+A interface React de importação permanece como próxima etapa.
+
+A extração usa Apache PDFBox: https://pdfbox.apache.org/3.0/migration.html
