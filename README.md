@@ -104,7 +104,7 @@ Os testes automatizados deverão cobrir, no mínimo:
 - Preço zero ou ausente.
 - Associação pendente.
 
-O pipeline do GitHub Actions executará build e testes em push e/ou Pull Request, sendo reprovado quando alguma dessas etapas falhar.
+O workflow [Build e testes](.github/workflows/ci.yml) executa testes e builds do frontend e backend em pushes e Pull Requests. Falhas reprovam a execução. Os comandos, artifacts e limites estão documentados em [Integração contínua](docs/integracao-continua.md).
 
 ## Demonstração final prevista
 
