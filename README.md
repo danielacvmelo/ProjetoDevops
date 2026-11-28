@@ -8,7 +8,7 @@ Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos 
 
 Além da aplicação funcional, o projeto contempla práticas de DevOps: versionamento com Git, colaboração por Pull Requests, testes automatizados, integração contínua, containers e logs de processamento.
 
-**Status:** cadastros de produtos e fornecedores no frontend integrados à API Java, com validações, migrações de banco e configuração para PostgreSQL. Importação de PDFs, comparação e histórico serão implementados nas próximas etapas.
+**Status:** cadastros, envio e conferência de PDFs, associação de itens, confirmação de preços e consulta de histórico disponíveis no frontend e integrados à API Java. O backend inclui validações, migrações e configuração para PostgreSQL.
 
 ## Funcionalidades previstas
 
