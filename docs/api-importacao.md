@@ -80,6 +80,6 @@ Os bytes originais ficam no banco, inclusive nas tentativas duplicadas. Não há
 
 Na pasta backend, execute mvn verify. Os testes leem os PDFs originais de docs/exemplos e usam H2 em modo PostgreSQL, com a mesma migração SQL. Confira também PostgreSQL e Docker Compose no ambiente de entrega.
 
-A interface React de importação permanece como próxima etapa.
+A interface React oferece envio, conferência, associação e confirmação em Importar PDF. A tela Histórico permite consultar os preços confirmados e sua origem. Veja [frontend/README.md](../frontend/README.md).
 
 A extração usa Apache PDFBox: https://pdfbox.apache.org/3.0/migration.html

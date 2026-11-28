@@ -39,6 +39,26 @@ td strong { font-weight: 600; }
 .text-button { border: 0; color: #246342; padding: 7px; white-space: nowrap; }
 .status { display: inline-block; color: #246342; background: #eaf3ed; border-radius: 5px; padding: 3px 7px; }
 .status.inactive { color: #5d6d63; background: #f0f2f1; }
+.status.pendente, .status.parcial { color: #704a0b; background: #fff1cf; }
+.status.falha, .status.duplicada { color: #962a2a; background: #ffebeb; }
+.status.aumentou { color: #962a2a; background: #ffebeb; }
+.status.diminuiu { color: #246342; background: #eaf3ed; }
+.status.sem_alteracao { color: #455b6b; background: #edf2f7; }
+.help, .source-line { color: #5d6d63; font-size: .875rem; margin: 16px 0; overflow-wrap: anywhere; }
+.source-line { white-space: pre-wrap; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.section-heading h2 { margin-bottom: 8px; }
+.section-heading p { margin-bottom: 8px; }
+.import-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.import-detail { margin: 28px 0; }
+.history-section { margin-top: 24px; }
+.history-section > h2, .history-section > .section-heading { padding: 20px; margin: 0; }
+.import-table { min-width: 880px; }
+.price-table { min-width: 860px; }
+.item-error { margin: 8px 0 0; color: #962a2a; min-width: 150px; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: #246342; }
+a { color: #246342; }
 .empty { padding: 24px; margin: 0; color: #5d6d63; }
 .error { color: #9d2424; margin: 16px 0; }
 .feedback { color: #246342; }
@@ -47,7 +67,7 @@ dt { color: #5d6d63; font-size: .875rem; }
 dd { margin: 3px 0 16px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .app-layout { grid-template-columns: 1fr; min-height: auto; }
-  .app-nav { display: flex; gap: 8px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid #dfe6e1; }
+  .app-nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid #dfe6e1; }
   .nav-caption { display: none; }
   .app-nav button { width: auto; margin: 0; }
   .app-content { padding: 24px 16px; }
