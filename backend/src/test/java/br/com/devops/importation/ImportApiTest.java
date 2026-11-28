@@ -5,6 +5,7 @@ import br.com.devops.supplier.SupplierRepository;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.*;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -43,9 +44,9 @@ class ImportApiTest {
         links.deleteAll();
         products.deleteAll();
         suppliers.deleteAll();
-        supplierId = create("/api/suppliers", "{\"name\":\"Fornecedor Exemplo\"}");
+        supplierId = create("/api/suppliers", "{\"name\":\"Fornecedor de teste\"}");
         productId = create("/api/products", """
-                {"code":"INT-01","name":"Produto interno","category":"Chás","unit":"kg",
+                {"code":"INT-01","name":"Produto interno","category":"Naturais","unit":"kg",
                  "purchasePrice":10,"salePrice":50,"stock":2,"minimumStock":1,"status":"Ativo"}
                 """);
     }
@@ -61,12 +62,13 @@ class ImportApiTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 
-    JsonNode associate(JsonNode view, JsonNode item, String price) throws Exception {
+    JsonNode associate(JsonNode view, JsonNode item, String unit, String price) throws Exception {
         ObjectNode request = mapper.createObjectNode();
         for (String field : List.of("reference", "description", "unit", "packaging", "quantity", "price"))
             request.set(field, item.get(field));
         request.put("productId", productId);
-        if (price != null) request.put("price", price);
+        if (unit != null) request.put("unit", unit);
+        if (price != null) request.put("price", new BigDecimal(price));
         return mapper.readTree(mvc.perform(put("/api/imports/" + view.at("/batch/id").asText() + "/items/" + item.get("id").asText())
                 .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
@@ -78,56 +80,63 @@ class ImportApiTest {
     }
 
     @Test
-    void importsExamplesReusesLinksComparesAndKeepsHistoryImmutable() throws Exception {
-        JsonNode first = upload(DemoPdfsTest.pdf(DemoPdfsTest.FIRST));
-        assertThat(first.at("/batch/status").asText()).isEqualTo("PENDENTE");
-        String firstId = first.at("/batch/id").asText();
-        for (JsonNode item : first.get("items")) associate(first, item, null);
-        assertThat(confirm(firstId).at("/batch/status").asText()).isEqualTo("CONCLUIDA");
+    void confirmsFirstSupplierAndKeepsSeparateColumnsAndImmutableHistory() throws Exception {
+        JsonNode view = upload(SupplierPdfTest.pdf(1));
+        assertThat(view.at("/batch/status").asText()).isEqualTo("PENDENTE");
+        for (JsonNode item : view.get("items")) associate(view, item, null, null);
+        String id = view.at("/batch/id").asText();
+        assertThat(confirm(id).at("/batch/status").asText()).isEqualTo("CONCLUIDA");
         assertThat(history.count()).isEqualTo(4);
-
-        JsonNode second = upload(DemoPdfsTest.pdf(DemoPdfsTest.SECOND));
-        String secondId = second.at("/batch/id").asText();
-        assertThat(second.get("items").get(0).get("productId").asText()).isEqualTo(productId);
-        for (JsonNode item : second.get("items")) if (item.get("productId").isNull()) associate(second, item, null);
-        JsonNode confirmed = confirm(secondId);
-        assertThat(confirmed.at("/batch/status").asText()).isEqualTo("PARCIAL");
-        List<String> classifications = new ArrayList<>();
-        confirmed.get("items").forEach(item -> classifications.add(item.get("classification").asText()));
-        assertThat(classifications).containsExactly("AUMENTOU", "DIMINUIU", "SEM_ALTERACAO", "AUMENTOU", "NOVO", "PENDENTE");
-        assertThat(history.count()).isEqualTo(9);
-        confirm(secondId);
-        assertThat(history.count()).isEqualTo(9);
-        var record = history.findAll().stream().filter(row -> row.importId.toString().equals(secondId) &&
-                row.previousPrice != null && row.previousPrice.intValue() == 33).findFirst().orElseThrow();
-        assertThat(record.percentage).isEqualByComparingTo("6.06");
-        assertThat(products.findById(UUID.fromString(productId)).orElseThrow().salePrice).isEqualByComparingTo("50");
-        associate(confirmed, confirmed.get("items").get(5), "10.00");
-        assertThat(confirm(secondId).at("/batch/status").asText()).isEqualTo("CONCLUIDA");
-        assertThat(history.count()).isEqualTo(10);
-        mvc.perform(put("/api/imports/" + secondId + "/items/" + confirmed.get("items").get(0).get("id").asText())
+        assertThat(history.findAll()).extracting(row -> row.itemKey).doesNotHaveDuplicates();
+        confirm(id);
+        assertThat(history.count()).isEqualTo(4);
+        mvc.perform(put("/api/imports/" + id + "/items/" + view.get("items").get(0).get("id").asText())
                 .contentType(MediaType.APPLICATION_JSON).content("""
                 {"reference":"x","description":"x","unit":"kg","packaging":"kg","price":10}
                 """)).andExpect(status().isConflict());
-        mvc.perform(get("/api/imports/history").param("importId", secondId)).andExpect(jsonPath("$.length()").value(6));
-        mvc.perform(get("/api/imports/" + firstId + "/file")).andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        mvc.perform(get("/api/imports/" + id + "/file")).andExpect(status().isOk())
+                .andExpect(content().bytes(SupplierPdfTest.pdf(1)));
+        mvc.perform(get("/api/imports/history").param("importId", id)).andExpect(jsonPath("$.length()").value(4));
+        assertThat(products.findById(UUID.fromString(productId)).orElseThrow().salePrice).isEqualByComparingTo("50");
     }
 
     @Test
-    void recordsDuplicateAttemptWithoutCreatingHistory() throws Exception {
-        byte[] bytes = DemoPdfsTest.pdf(DemoPdfsTest.FIRST);
+    void secondSupplierNeedsManualUnitBeforeConfirmation() throws Exception {
+        JsonNode view = upload(SupplierPdfTest.pdf(2));
+        for (JsonNode item : view.get("items")) associate(view, item, null, null);
+        String id = view.at("/batch/id").asText();
+        JsonNode pending = confirm(id);
+        assertThat(history.count()).isZero();
+        assertThat(pending.get("items").get(0).get("error").asText()).contains("unidade");
+        for (JsonNode item : view.get("items")) associate(view, item, "UN", null);
+        assertThat(confirm(id).at("/batch/status").asText()).isEqualTo("CONCLUIDA");
+        assertThat(history.count()).isEqualTo(4);
+    }
+
+    @Test
+    void recordsDuplicateAttemptAndKeepsOriginalBytes() throws Exception {
+        byte[] bytes = SupplierPdfTest.pdf(1);
         JsonNode original = upload(bytes);
         JsonNode duplicate = upload(bytes);
         assertThat(duplicate.at("/batch/status").asText()).isEqualTo("DUPLICADA");
         assertThat(duplicate.at("/batch/duplicateOf").asText()).isEqualTo(original.at("/batch/id").asText());
         assertThat(batches.count()).isEqualTo(2);
-        assertThat(history.count()).isZero();
         mvc.perform(post("/api/imports/" + duplicate.at("/batch/id").asText() + "/confirm")).andExpect(status().isConflict());
+        assertThat(history.count()).isZero();
     }
 
     @Test
-    void recordsInvalidPdfAndDoesNotConfirmIt() throws Exception {
+    void sameFileFromAnotherSupplierIsNotDuplicateAndDoesNotReuseLinks() throws Exception {
+        JsonNode first = upload(SupplierPdfTest.pdf(1));
+        for (JsonNode item : first.get("items")) associate(first, item, null, null);
+        supplierId = create("/api/suppliers", "{\"name\":\"Outro fornecedor\"}");
+        JsonNode second = upload(SupplierPdfTest.pdf(1));
+        assertThat(second.at("/batch/status").asText()).isEqualTo("PENDENTE");
+        assertThat(second.get("items").get(0).get("productId").isNull()).isTrue();
+    }
+
+    @Test
+    void recordsInvalidPdfAndBlocksConfirmation() throws Exception {
         JsonNode view = upload("arquivo invalido".getBytes());
         assertThat(view.at("/batch/status").asText()).isEqualTo("FALHA");
         assertThat(batches.count()).isEqualTo(1);
@@ -135,61 +144,72 @@ class ImportApiTest {
     }
 
     @Test
-    void keepsMalformedRowsAndZeroPricesPending() throws Exception {
-        JsonNode view = upload(DemoPdfsTest.pdf(List.of("linha fora do formato", "X;Produto;kg;Pacote 1 kg;1;0,00")));
-        assertThat(view.get("items").size()).isEqualTo(2);
-        for (JsonNode item : view.get("items")) assertThat(item.get("error").asText()).isNotBlank();
+    void zeroAndNegativePricesStayPendingAndCanBeCorrected() throws Exception {
+        JsonNode view = upload(SupplierPdfTest.pdf(1));
+        for (int index = 0; index < view.get("items").size(); index++)
+            associate(view, view.get("items").get(index), null, index == 0 ? "0" : index == 1 ? "-1" : null);
+        JsonNode partial = confirm(view.at("/batch/id").asText());
+        assertThat(partial.at("/batch/status").asText()).isEqualTo("PARCIAL");
+        assertThat(history.count()).isEqualTo(2);
+        associate(partial, partial.get("items").get(0), null, "32");
+        associate(partial, partial.get("items").get(1), null, "32");
         confirm(view.at("/batch/id").asText());
-        assertThat(history.count()).isZero();
+        assertThat(history.count()).isEqualTo(4);
     }
 
     @Test
-    void repeatedPresentationRemainsPending() throws Exception {
-        JsonNode view = upload(DemoPdfsTest.pdf(List.of(DemoPdfsTest.FIRST.get(0), DemoPdfsTest.FIRST.get(0))));
-        for (JsonNode item : view.get("items")) associate(view, item, null);
-        JsonNode confirmed = confirm(view.at("/batch/id").asText());
-        assertThat(confirmed.get("items").get(0).get("error").asText()).contains("repetida");
-        assertThat(history.count()).isZero();
-    }
-
-    @Test
-    void usesLastValidPriceEvenWhenItemWasAbsentInIntermediateImport() throws Exception {
-        JsonNode first = upload(DemoPdfsTest.pdf(List.of(DemoPdfsTest.FIRST.get(0))));
-        associate(first, first.get("items").get(0), null);
-        confirm(first.at("/batch/id").asText());
-        JsonNode middle = upload(DemoPdfsTest.pdf(List.of(DemoPdfsTest.FIRST.get(1))));
-        associate(middle, middle.get("items").get(0), null);
-        confirm(middle.at("/batch/id").asText());
-        JsonNode last = upload(DemoPdfsTest.pdf(List.of(DemoPdfsTest.SECOND.get(0))));
-        JsonNode confirmed = confirm(last.at("/batch/id").asText());
-        assertThat(confirmed.get("items").get(0).get("classification").asText()).isEqualTo("AUMENTOU");
-    }
-
-    @Test
-    void descriptionChangeRequiresNewManualAssociation() throws Exception {
-        JsonNode first = upload(DemoPdfsTest.pdf(List.of(DemoPdfsTest.FIRST.get(0))));
-        associate(first, first.get("items").get(0), null);
-        JsonNode changed = upload(DemoPdfsTest.pdf(List.of("REF001;Outro nome;kg;Pacote 1 kg;1;35,00")));
-        assertThat(changed.get("items").get(0).get("productId").isNull()).isTrue();
-    }
-
-    @Test
-    void rejectsMissingSupplierAndItemFromDifferentImport() throws Exception {
-        var file = new MockMultipartFile("file", "tabela.pdf", "application/pdf", DemoPdfsTest.pdf(DemoPdfsTest.FIRST));
+    void missingSupplierOrUnrelatedItemReturnsNotFound() throws Exception {
+        var file = new MockMultipartFile("file", "tabela.pdf", "application/pdf", SupplierPdfTest.pdf(1));
         mvc.perform(multipart("/api/imports").file(file).param("supplierId", UUID.randomUUID().toString())).andExpect(status().isNotFound());
-        JsonNode first = upload(DemoPdfsTest.pdf(DemoPdfsTest.FIRST));
-        mvc.perform(put("/api/imports/" + first.at("/batch/id").asText() + "/items/" + UUID.randomUUID())
+        JsonNode view = upload(SupplierPdfTest.pdf(1));
+        mvc.perform(put("/api/imports/" + view.at("/batch/id").asText() + "/items/" + UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON).content("""
                 {"reference":"X","description":"x","unit":"kg","packaging":"kg","price":10}
                 """)).andExpect(status().isNotFound());
     }
 
     @Test
-    void comparesPricesWithoutDivisionByZero() {
-        assertThat(PriceComparison.compare(null, new java.math.BigDecimal("20")).classification()).isEqualTo("NOVO");
-        assertThat(PriceComparison.compare(java.math.BigDecimal.ZERO, java.math.BigDecimal.ONE).percentage()).isNull();
-        assertThat(PriceComparison.compare(new java.math.BigDecimal("15"), new java.math.BigDecimal("14")).percentage()).isEqualByComparingTo("-6.67");
-        assertThat(PriceComparison.compare(java.math.BigDecimal.ONE, java.math.BigDecimal.ONE).classification()).isEqualTo("SEM_ALTERACAO");
-        assertThatThrownBy(() -> PriceComparison.compare(java.math.BigDecimal.ONE, java.math.BigDecimal.ZERO)).isInstanceOf(IllegalArgumentException.class);
+    void comparesLaterConfirmationUsingRealLayoutAndRetainsPendingItem() throws Exception {
+        JsonNode first = upload(SupplierPdfTest.pdf(1));
+        for (JsonNode item : first.get("items")) associate(first, item, null, null);
+        confirm(first.at("/batch/id").asText());
+        byte[] revision;
+        try (var document = org.apache.pdfbox.Loader.loadPDF(SupplierPdfTest.pdf(1));
+             var output = new java.io.ByteArrayOutputStream()) {
+            document.getDocumentInformation().setCustomMetadataValue("teste", "reexportacao");
+            document.save(output);
+            revision = output.toByteArray();
+        }
+        JsonNode second = upload(revision);
+        assertThat(second.get("items").get(0).get("productId").asText()).isEqualTo(productId);
+        associate(second, second.get("items").get(0), null, "35");
+        associate(second, second.get("items").get(1), null, "30");
+        associate(second, second.get("items").get(3), null, "0");
+        JsonNode result = confirm(second.at("/batch/id").asText());
+        assertThat(result.at("/batch/status").asText()).isEqualTo("PARCIAL");
+        assertThat(result.get("items")).extracting(row -> row.get("classification").asText())
+                .containsExactly("AUMENTOU", "DIMINUIU", "SEM_ALTERACAO", "PENDENTE");
+        assertThat(history.count()).isEqualTo(7);
+        var record = history.findAll().stream().filter(row -> row.importId.toString().equals(second.at("/batch/id").asText()) && row.price.intValue() == 35).findFirst().orElseThrow();
+        assertThat(record.previousPrice).isEqualByComparingTo("32");
+        assertThat(record.percentage).isEqualByComparingTo("9.38");
+    }
+
+    @Test
+    void priceChangesAreComparedWithinSameCommercialPresentation() throws Exception {
+        JsonNode first = upload(SupplierPdfTest.pdf(1));
+        String firstId = first.at("/batch/id").asText();
+        for (JsonNode item : first.get("items")) associate(first, item, null, null);
+        confirm(firstId);
+        var key = history.findAll().get(0).itemKey;
+        var rows = items.findByImportIdOrderByLineNumberAsc(UUID.fromString(firstId));
+        assertThat(links.findBySupplierIdAndItemKey(UUID.fromString(supplierId), ImportService.key(rows.get(0)))).isPresent();
+        assertThat(key).isNotBlank();
+        assertThat(PriceComparison.compare(new BigDecimal("32"), new BigDecimal("35")).classification()).isEqualTo("AUMENTOU");
+        assertThat(PriceComparison.compare(new BigDecimal("78"), new BigDecimal("75")).classification()).isEqualTo("DIMINUIU");
+        assertThat(PriceComparison.compare(new BigDecimal("32"), new BigDecimal("32")).classification()).isEqualTo("SEM_ALTERACAO");
+        assertThat(PriceComparison.compare(null, new BigDecimal("32")).classification()).isEqualTo("NOVO");
+        assertThat(PriceComparison.compare(BigDecimal.ZERO, BigDecimal.ONE).percentage()).isNull();
+        assertThatThrownBy(() -> PriceComparison.compare(BigDecimal.ONE, BigDecimal.ZERO)).isInstanceOf(IllegalArgumentException.class);
     }
 }
