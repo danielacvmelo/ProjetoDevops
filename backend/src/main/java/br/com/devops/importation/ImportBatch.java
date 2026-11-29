@@ -18,4 +18,7 @@ public class ImportBatch {
     @Column(name = "duplicate_of") public UUID duplicateOf;
     @Column(name = "item_count", nullable = false) public int itemCount;
     @Column(length = 1000) public String error = "";
+    @Column(name = "media_type", nullable = false, length = 100) public String mediaType = "application/pdf";
+    @Column(name = "extraction_method", nullable = false, length = 20) public String extractionMethod = "TEXT";
+    @Column(name = "extraction_warning", nullable = false, length = 2000) public String extractionWarning = "";
 }

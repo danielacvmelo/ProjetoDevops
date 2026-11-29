@@ -36,8 +36,8 @@ public class ImportController {
     @GetMapping("/{id}/file")
     public ResponseEntity<byte[]> file(@PathVariable UUID id) {
         ImportBatch batch = service.find(id);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("importacao-" + id + ".pdf").build().toString())
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(batch.mediaType))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("importacao-" + id + DocumentType.extension(batch.mediaType)).build().toString())
                 .body(batch.fileData);
     }
 

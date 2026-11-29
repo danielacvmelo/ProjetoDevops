@@ -4,11 +4,13 @@ Projeto da disciplina de **DevOps** do curso de **Sistemas para Internet — UNI
 
 ## Sobre o projeto
 
-Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos preços de seus fornecedores. O sistema receberá tabelas e orçamentos em PDF, transformará seus dados em registros estruturados e permitirá comparar preços de compra ao longo do tempo.
+Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos preços de seus fornecedores. O sistema recebe tabelas e orçamentos, transforma seus dados em registros estruturados e permite comparar preços de compra ao longo do tempo. A API aceita PDF, JPG e PNG, incluindo OCR para documentos escaneados e imagens.
 
 Além da aplicação funcional, o projeto contempla práticas de DevOps: versionamento com Git, colaboração por Pull Requests, testes automatizados, integração contínua, containers e logs de processamento.
 
 **Status:** cadastros, envio e conferência de PDFs, associação de itens, confirmação de preços e consulta de histórico disponíveis no frontend e integrados à API Java. O backend inclui validações, migrações e configuração para PostgreSQL.
+
+O backend também oferece OCR local com Tesseract. Os campos reconhecidos por OCR exigem conferência antes de entrar no histórico. O seletor atual do frontend continua aceitando somente PDF; o envio de JPG e PNG está disponível pela API. Consulte [Reconhecimento de documentos](docs/ocr-documentos.md) para limites, instalação e testes.
 
 ## Funcionalidades previstas
 

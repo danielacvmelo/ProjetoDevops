@@ -1,6 +1,6 @@
-# API de importação de PDFs
+# API de importação de documentos
 
-A API usa Java/Spring Boot e PostgreSQL. A migração V2 adiciona importações, itens, vínculos e histórico. As migrações anteriores não foram alteradas nesta correção.
+A API usa Java/Spring Boot e PostgreSQL. A migração V2 adiciona importações, itens, vínculos e histórico. A migração V3 acrescenta tipo de arquivo, método de extração, avisos e controle da conferência do OCR, preservando os registros anteriores.
 
 ## Formatos suportados
 
@@ -12,7 +12,9 @@ Cada linha de produto gera dois itens, um por coluna de preço. A coluna comerci
 
 Unidades e referências ausentes ficam vazias. Quantidade não informada permanece null. Um item sem unidade deve ser corrigido manualmente antes da confirmação. Em especial, 40G no nome não é usado para inventar uma unidade ou quantidade.
 
-O leitor não aceita mais o antigo formato fictício com ponto e vírgula. Não há OCR ou suporte universal a outras tabelas. Cabeçalho desconhecido ou ambíguo gera FALHA. Uma linha não reconhecida em um layout conhecido permanece pendente para correção.
+A API aceita PDF, JPG e PNG, identificados pelos bytes do arquivo. Páginas sem tabela textual reconhecida passam pelo Tesseract local. PDFs mistos são processados página a página. Há leitura de tabelas simples com descrição/produto e preço/valor na última coluna, com referência, unidade e quantidade opcionais na ordem documentada. Essa leitura genérica exige conferência.
+
+Outros layouts com texto legível permanecem como linhas pendentes, sem inventar preços ou unidades. Arquivos ilegíveis, incompatíveis, protegidos ou acima dos limites geram FALHA. O antigo formato fictício com ponto e vírgula não tem interpretação específica. Não há suporte universal a tabelas. Veja [Reconhecimento de documentos](ocr-documentos.md).
 
 Veja [exemplos/README.md](exemplos/README.md) para o conteúdo dos originais e o roteiro de demonstração.
 
@@ -31,6 +33,10 @@ Veja [exemplos/README.md](exemplos/README.md) para o conteúdo dos originais e o
 POST de arquivo retorna 201 e Location. Confira batch.status: recebimento não significa extração bem-sucedida. PDFs inválidos ou protegidos geram uma tentativa com FALHA; duplicados geram DUPLICADA e duplicateOf, sem novos itens ou preços. Fornecedor inexistente retorna 404.
 
 O detalhe contém batch, com os metadados, e items, com os itens extraídos. O binário não aparece no JSON. A quantidade de itens está em batch.itemCount. Os identificadores são UUID.
+
+`batch.mediaType` informa o tipo detectado; `batch.extractionMethod` pode ser `TEXT`, `OCR`, `MIXED` ou `NONE`. `batch.extractionWarning` contém orientações. Cada item inclui `reviewRequired`, `ocrConfidence` e `extractionWarning`. A confiança é uma média do reconhecimento das palavras da imagem, sem garantia sobre a correção das colunas ou dos preços. O download usa o tipo detectado e uma extensão correspondente.
+
+Duplicidade é calculada pelos bytes e pelo fornecedor. Uma tentativa anterior com FALHA permite reenviar o mesmo arquivo, por exemplo após corrigir a instalação do OCR. Fotos e PDFs diferentes do mesmo documento não são considerados arquivos idênticos.
 
 ## Correção e associação
 
@@ -52,6 +58,8 @@ productId pode ser null para manter a associação pendente. Quantidade null é 
 
 Preços aceitam duas casas decimais e quantidades três. Referência aceita 80 caracteres, descrição 300, unidade 30 e embalagem/modalidade 100.
 
+Itens lidos por OCR ou pela tabela genérica começam com `reviewRequired=true`. O PUT representa a conferência explícita e limpa esse bloqueio; o cliente deve enviar todos os campos após a revisão. Um vínculo de produto reutilizado automaticamente não dispensa essa conferência. O POST de confirmação continua ignorando itens com erros.
+
 O vínculo confirmado manualmente é reutilizado apenas para mesmo fornecedor, referência, descrição, unidade e modalidade normalizados. Descrição divergente exige nova associação. Quando a unidade não consta do PDF original e foi completada pelo usuário, uma importação futura volta a exigir a confirmação da unidade; ela não é inferida automaticamente.
 
 ## Confirmação e histórico
@@ -68,7 +76,7 @@ Estados da importação: PENDENTE, PRONTA, PARCIAL, CONCLUIDA, FALHA e DUPLICADA
 
 ## Limites e operação
 
-Até 10 MB por arquivo, 11 MB por requisição, 100 páginas e 2000 itens por documento. O limite de multipart ocorre antes do controller e não cria tentativa persistida.
+Até 10 MB por arquivo, 11 MB por requisição, 100 páginas de PDF, das quais no máximo 10 podem precisar de OCR, 24 megapixels por imagem e 2000 itens por documento. O processamento de OCR tem orçamento de 45 segundos por documento e até 15 segundos por execução por padrão. O limite de multipart ocorre antes do controller e não cria tentativa persistida.
 
 A confirmação é transacional, com restrição de histórico único por item. As operações do mesmo fornecedor usam bloqueio transacional para manter a comparação consistente.
 
@@ -78,8 +86,8 @@ Os bytes originais ficam no banco, inclusive nas tentativas duplicadas. Não há
 
 ## Testar
 
-Na pasta backend, execute mvn verify. Os testes leem os PDFs originais de docs/exemplos e usam H2 em modo PostgreSQL, com a mesma migração SQL. Confira também PostgreSQL e Docker Compose no ambiente de entrega.
+Na pasta backend, execute mvn verify com Tesseract, português e inglês instalados. Os testes leem os PDFs originais de docs/exemplos e usam H2 em modo PostgreSQL, com as mesmas migrações SQL. As amostras de imagem e de PDF escaneado são derivadas dos originais em memória. Há alternativa de testes com Docker em [Reconhecimento de documentos](ocr-documentos.md). Confira também PostgreSQL e Docker Compose no ambiente de entrega.
 
-A interface React oferece envio, conferência, associação e confirmação em Importar PDF. A tela Histórico permite consultar os preços confirmados e sua origem. Veja [frontend/README.md](../frontend/README.md).
+A interface React oferece envio, conferência, associação e confirmação em Importar PDF, inclusive PDFs escaneados. Seu seletor ainda aceita somente PDF; o envio de JPG e PNG nesta etapa é pela API. A tela Histórico permite consultar os preços confirmados e sua origem. Veja [frontend/README.md](../frontend/README.md).
 
 A extração usa Apache PDFBox: https://pdfbox.apache.org/3.0/migration.html
