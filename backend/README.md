@@ -37,7 +37,7 @@ O frontend consulta e salva os cadastros nesta API. Na execução local pelo Vit
 
 ## Executar sem container para a API
 
-Instale Java 21 e Maven 3.9. O PostgreSQL deve estar disponível. Para executar somente o banco com Docker, use `docker compose up -d db` na raiz.
+Instale Java 21, Maven 3.9 e Tesseract com os idiomas português e inglês. O PostgreSQL deve estar disponível. Para executar somente o banco com Docker, use `docker compose up -d db` na raiz. A imagem Docker da API já inclui o OCR.
 
 No PowerShell, configure as mesmas credenciais usadas no banco e execute:
 
@@ -62,6 +62,8 @@ O Spring Boot não lê o `.env` automaticamente. Esse arquivo é usado pelo Dock
 | `DB_PORT` | Porta local do PostgreSQL no Compose, padrão `5432` |
 | `SERVER_PORT` | Porta local da API, padrão `8080` |
 | `CORS_ORIGINS` | Origens autorizadas, separadas por vírgula; padrão `http://localhost:5173` |
+| `OCR_COMMAND` | Executável Tesseract na execução direta; padrão `tesseract` |
+| `OCR_TIMEOUT_SECONDS` | Limite por execução do OCR, entre 1 e 30 segundos; padrão 15 |
 
 Se o Vite iniciar em outra porta, inclua essa origem em `CORS_ORIGINS` e reinicie a API. A API desta etapa é destinada ao ambiente local, sem autenticação.
 
@@ -127,13 +129,13 @@ Os erros retornam `application/problem+json`, com uma mensagem em `detail`. Erro
 
 ## Testes e build
 
-Com Java 21 e Maven 3.9, na pasta `backend`:
+Com Java 21, Maven 3.9 e Tesseract com os idiomas `por` e `eng`, na pasta `backend`:
 
 ```powershell
 mvn verify
 ```
 
-O comando compila, executa os testes de integração e gera `target/backend-0.0.1-SNAPSHOT.jar`.
+O comando compila, executa os testes de integração e gera `target/backend-0.0.1-SNAPSHOT.jar`. Os testes de OCR executam o Tesseract real. Também é possível testar pelo Docker sem instalar Java, Maven ou Tesseract no Windows; veja [Reconhecimento de documentos](../docs/ocr-documentos.md).
 
 Os testes usam H2 em modo PostgreSQL, exclusivo do perfil `test`, aplicando a mesma migração SQL. Cobrem cadastro, consulta, edição, busca, duplicidade, campos obrigatórios, valores negativos, precisão monetária, erros HTTP e CORS. Eles não substituem a verificação com PostgreSQL e Docker Compose.
 
@@ -147,3 +149,5 @@ Os testes usam H2 em modo PostgreSQL, exclusivo do perfil `test`, aplicando a me
 - `src/test`: testes automatizados da API.
 
 A API de importação, conferência, associação e histórico está documentada em [docs/api-importacao.md](../docs/api-importacao.md). Os PDFs originais do professor e o roteiro de demonstração ficam em [docs/exemplos](../docs/exemplos/README.md). O frontend oferece as telas Importar PDF e Histórico para executar esse fluxo pelo navegador.
+
+A API também aceita imagens JPG e PNG e processa páginas de PDF escaneadas por OCR. Os documentos são detectados pelo conteúdo, preservados sem alteração e devolvidos com o tipo correto no download. Veja [Reconhecimento de documentos](../docs/ocr-documentos.md).

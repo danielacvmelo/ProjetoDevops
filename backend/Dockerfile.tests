@@ -1,0 +1,4 @@
+FROM maven:3.9-eclipse-temurin-21
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por tesseract-ocr-eng fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace/backend
+CMD ["mvn", "--batch-mode", "--no-transfer-progress", "clean", "verify"]

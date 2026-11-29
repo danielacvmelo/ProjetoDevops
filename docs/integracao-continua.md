@@ -15,11 +15,13 @@ O workflow `.github/workflows/ci.yml`, chamado **Build e testes**, verifica o fr
 | Job | Ambiente | Comandos |
 | --- | --- | --- |
 | Frontend | Ubuntu, Node.js 24 e npm | npm ci, npm test e npm run build |
-| Backend | Ubuntu, Java 21 Temurin e Maven | mvn --batch-mode --no-transfer-progress clean verify |
+| Backend | Ubuntu, Java 21 Temurin, Maven e Tesseract com português e inglês | mvn --batch-mode --no-transfer-progress clean verify |
 
 As dependências do npm são instaladas com o lockfile versionado. Os dois jobs usam cache de dependências, sem depender de arquivos instalados no computador dos integrantes.
 
 O backend usa o perfil de teste H2 em modo PostgreSQL definido nos testes. Os PDFs originais em docs/exemplos são incluídos pelo checkout e usados pelos testes. Os comandos Maven são executados dentro de backend, preservando os caminhos relativos dos documentos.
+
+Antes do Maven, o job instala Tesseract, os idiomas `por` e `eng` e fontes DejaVu. Os testes de OCR executam o programa real com imagens e páginas escaneadas derivadas dos PDFs originais, incluindo rotação, inclinação e PDF misto. Também verificam a exigência de conferência antes da confirmação.
 
 O workflow não exige credenciais de banco, arquivo .env ou segredos externos. Não faz deploy, commit, push nem criação de branches. O token automático tem somente permissão de leitura do conteúdo do repositório.
 
@@ -41,7 +43,7 @@ O pipeline mostra falhas, mas impedir um merge exige configurar as verificaçõe
 
 ## Reproduzir localmente
 
-Na raiz do repositório, com Node.js 24, Java 21 e Maven 3.9 instalados:
+Na raiz do repositório, com Node.js 24, Java 21, Maven 3.9 e Tesseract com os idiomas `por` e `eng` instalados:
 
 ```powershell
 cd frontend
@@ -52,6 +54,8 @@ cd ../backend
 mvn --batch-mode --no-transfer-progress clean verify
 cd ..
 ```
+
+Para executar os testes do backend somente com Docker instalado, veja [Reconhecimento de documentos](ocr-documentos.md).
 
 ## Limites desta etapa
 

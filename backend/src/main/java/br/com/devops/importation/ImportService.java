@@ -29,11 +29,11 @@ public class ImportService {
     private final SupplierLinkRepository links;
     private final PriceHistoryRepository history;
     private final ProductRepository products;
-    private final PdfExtractor extractor;
+    private final DocumentExtractor extractor;
     private final EntityManager entityManager;
 
     public ImportService(ImportRepository batches, ImportItemRepository items, SupplierLinkRepository links,
-                         PriceHistoryRepository history, ProductRepository products, PdfExtractor extractor, EntityManager entityManager) {
+                         PriceHistoryRepository history, ProductRepository products, DocumentExtractor extractor, EntityManager entityManager) {
         this.batches = batches;
         this.items = items;
         this.links = links;
@@ -65,10 +65,13 @@ public class ImportService {
         name = name.substring(name.lastIndexOf('/') + 1);
         batch.fileName = (name.isBlank() ? "arquivo.pdf" : name).substring(0, Math.min(255, name.isBlank() ? 11 : name.length()));
         batch.fileData = bytes;
+        try { batch.mediaType = DocumentType.detect(bytes); }
+        catch (IOException invalid) { batch.mediaType = "application/octet-stream"; }
+        batch.extractionMethod = "NONE";
         batch.hash = hash(bytes);
         batch = batches.saveAndFlush(batch);
         log.info("Importação {} iniciada para fornecedor {}", batch.id, supplierId);
-        var previous = batches.findFirstBySupplierIdAndHashAndDuplicateOfIsNullOrderByCreatedAtAsc(supplierId, batch.hash);
+        var previous = batches.findFirstBySupplierIdAndHashAndDuplicateOfIsNullAndStatusNotOrderByCreatedAtAsc(supplierId, batch.hash, "FALHA");
         if (previous.isPresent() && !previous.get().id.equals(batch.id)) {
             batch.duplicateOf = previous.get().id;
             batch.status = "DUPLICADA";
@@ -78,11 +81,15 @@ public class ImportService {
         }
         List<ImportItem> extracted;
         try {
-            extracted = extractor.extract(bytes);
+            DocumentExtraction result = extractor.extract(bytes);
+            extracted = result.items();
+            batch.mediaType = result.mediaType();
+            batch.extractionMethod = result.method();
+            batch.extractionWarning = result.warning();
             if (extracted.isEmpty()) throw new IOException("Nenhum item detectado.");
         } catch (IOException | IllegalArgumentException exception) {
             batch.status = "FALHA";
-            batch.error = "Não foi possível extrair itens: PDF inválido, protegido, sem texto ou fora dos limites. Envie um PDF compatível.";
+            batch.error = "Não foi possível extrair itens. Envie PDF, JPG ou PNG legível, dentro dos limites. Confira o OCR e os logs desta tentativa.";
             log.warn("Importação {} falhou: {}", batch.id, exception.getMessage());
             return new ImportView(batch, List.of());
         }
@@ -115,6 +122,7 @@ public class ImportService {
         item.quantity = request.quantity();
         item.price = request.price();
         item.productId = request.productId();
+        item.reviewRequired = false;
         validateItems(rows);
         if (item.productId != null && !item.description.isBlank() && !item.unit.isBlank() && !item.packaging.isBlank()) {
             SupplierLink link = links.findBySupplierIdAndItemKey(batch.supplierId, key(item)).orElseGet(SupplierLink::new);
@@ -178,6 +186,7 @@ public class ImportService {
         for (ImportItem item : rows) {
             if (item.confirmed) continue;
             List<String> errors = new ArrayList<>();
+            if (item.reviewRequired) errors.add(item.extractionWarning.isBlank() ? "Confira os campos extraídos antes de confirmar." : item.extractionWarning);
             if (item.description.isBlank()) errors.add("Informe a descrição.");
             if (item.unit.isBlank()) errors.add("Informe a unidade.");
             if (item.packaging.isBlank()) errors.add("Informe a embalagem.");

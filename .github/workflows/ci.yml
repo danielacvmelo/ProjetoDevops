@@ -65,6 +65,8 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: Instalar OCR para os testes
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por tesseract-ocr-eng fonts-dejavu-core
       - name: Executar testes e gerar build
         run: mvn --batch-mode --no-transfer-progress clean verify
       - name: Guardar relatórios dos testes

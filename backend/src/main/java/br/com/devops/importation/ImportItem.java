@@ -21,4 +21,7 @@ public class ImportItem {
     @Column(nullable = false) public boolean confirmed;
     @Column(nullable = false, length = 20) public String classification = "PENDENTE";
     @Column(length = 1000) public String error = "";
+    @Column(name = "review_required", nullable = false) public boolean reviewRequired;
+    @Column(name = "ocr_confidence") public Double ocrConfidence;
+    @Column(name = "extraction_warning", nullable = false, length = 1000) public String extractionWarning = "";
 }

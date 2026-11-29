@@ -1,0 +1,6 @@
+ALTER TABLE imports ADD COLUMN media_type VARCHAR(100) NOT NULL DEFAULT 'application/pdf';
+ALTER TABLE imports ADD COLUMN extraction_method VARCHAR(20) NOT NULL DEFAULT 'TEXT';
+ALTER TABLE imports ADD COLUMN extraction_warning VARCHAR(2000) NOT NULL DEFAULT '';
+ALTER TABLE import_items ADD COLUMN review_required BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE import_items ADD COLUMN ocr_confidence DOUBLE PRECISION;
+ALTER TABLE import_items ADD COLUMN extraction_warning VARCHAR(1000) NOT NULL DEFAULT '';
