@@ -17,7 +17,7 @@ function App() {
           <button type="button" aria-current={page === 'products' ? 'page' : undefined} onClick={() => setPage('products')}>Produtos</button>
           <button type="button" aria-current={page === 'suppliers' ? 'page' : undefined} onClick={() => setPage('suppliers')}>Fornecedores</button>
           <span className="nav-caption">COMPRAS</span>
-          <button type="button" aria-current={page === 'imports' ? 'page' : undefined} onClick={() => setPage('imports')}>Importar PDF</button>
+          <button type="button" aria-current={page === 'imports' ? 'page' : undefined} onClick={() => setPage('imports')}>Importar documentos</button>
           <button type="button" aria-current={page === 'history' ? 'page' : undefined} onClick={() => setPage('history')}>Histórico</button>
         </nav>
         <main className="app-content">{page === 'products' ? <Products /> : page === 'suppliers' ? <Suppliers /> : page === 'imports' ? <Imports /> : <History />}</main>

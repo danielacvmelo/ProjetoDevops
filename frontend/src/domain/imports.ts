@@ -7,6 +7,9 @@ export type ImportBatch = {
   itemCount: number
   error: string
   duplicateOf: string | null
+  mediaType: string
+  extractionMethod: string
+  extractionWarning: string
 }
 
 export type ImportItem = {
@@ -24,6 +27,9 @@ export type ImportItem = {
   confirmed: boolean
   classification: string
   error: string
+  reviewRequired: boolean
+  ocrConfidence: number | null
+  extractionWarning: string
 }
 
 export type ImportView = { batch: ImportBatch; items: ImportItem[] }
@@ -53,13 +59,17 @@ export const statusLabel = (status: string) => labels[status] || status
 export const formatDate = (date: string) => new Date(date).toLocaleString('pt-BR')
 export const formatPercent = (value: number | null) => value === null ? '—' : `${value > 0 ? '+' : ''}${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 
-export function validatePdf(file: { name: string; size: number } | null) {
-  if (!file) return 'Selecione um PDF.'
-  if (!file.name.toLowerCase().endsWith('.pdf')) return 'Selecione um arquivo com extensão .pdf.'
+export function validateDocument(file: { name: string; size: number } | null) {
+  if (!file) return 'Selecione um PDF ou uma imagem JPG ou PNG.'
+  if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) return 'Selecione um arquivo PDF, JPG, JPEG ou PNG.'
   if (!file.size) return 'O arquivo está vazio.'
-  if (file.size > 10 * 1024 * 1024) return 'O PDF deve ter no máximo 10 MB.'
+  if (file.size > 10 * 1024 * 1024) return 'O arquivo deve ter no máximo 10 MB.'
   return ''
 }
+
+export const canConfirm = (item: ImportItem) => !item.confirmed && !item.error && !item.reviewRequired
+
+export const extractionLabel = (method: string) => ({ TEXT: 'Texto do PDF', OCR: 'Reconhecimento de imagem', MIXED: 'Texto e reconhecimento de imagem', NONE: 'Não concluída' })[method] || 'Não informada'
 
 export function summary(items: ImportItem[]) {
   return items.reduce<Record<string, number>>((result, item) => {

@@ -63,7 +63,9 @@ curl.exe -F "supplierId=UUID-DO-FORNECEDOR" -F "file=@C:/caminho/foto.jpg" http:
 
 Receber HTTP 201 significa que a tentativa foi registrada. Confira `batch.status`, `batch.error`, `batch.extractionMethod` e os erros de cada item. Quando houver falha, consulte `docker compose logs backend`. Depois de corrigir a causa, é possível reenviar o mesmo arquivo. Uma importação anterior bem-sucedida do mesmo arquivo e fornecedor será identificada como duplicada.
 
-O frontend atual aceita somente PDF no seletor. PDFs escaneados já usam o OCR no servidor; JPG e PNG precisam ser enviados pela API até a atualização da interface. Os novos campos são adicionais e os endpoints existentes permanecem compatíveis.
+A tela **Importar documentos** aceita PDF, JPG, JPEG e PNG de até 10 MB. Depois do envio, informa o tipo de leitura e as pendências. Use **Visualizar documento original** para comparar o PDF ou a imagem com os dados extraídos. Clique em **Conferir** em cada item lido por OCR, revise os campos e use **Salvar conferência**. Depois confirme os itens válidos. O histórico também permite visualizar e baixar o arquivo original.
+
+A interface aguarda até dois minutos pelo envio; o Nginx está configurado para aguardar até 130 segundos pela API. Se houver timeout, atualize a lista antes de tentar novamente. Veja [Testes finais](testes-finais.md) para verificar o fluxo completo.
 
 ## Limites
 

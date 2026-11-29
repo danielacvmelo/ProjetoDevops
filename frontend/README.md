@@ -25,7 +25,7 @@ Para mudar a porta da página, altere `FRONTEND_PORT` no `.env`, por exemplo par
 
 O build Docker ignora os arquivos `.env*` locais do frontend e usa `/api` como endereço da API. Configurações locais do Vite não são incluídas na imagem.
 
-O limite de envio no Nginx é 12 MB por requisição; a API mantém 10 MB por PDF e 11 MB por requisição. PDFs acima do limite são rejeitados.
+O limite de envio no Nginx é 12 MB por requisição; a API mantém 10 MB por arquivo e 11 MB por requisição. Arquivos acima do limite são rejeitados. A interface aguarda até 120 segundos pelo envio e o Nginx até 130 segundos pela resposta da API.
 
 Instruções de logs, persistência e verificação do ambiente: [docs/execucao-docker.md](../docs/execucao-docker.md).
 
@@ -91,14 +91,18 @@ Se o backend estiver indisponível, o sistema exibirá um erro e não usará arm
 
 ## Importação e histórico
 
-A tela **Importar PDF** permite escolher fornecedor, enviar um arquivo de até 10 MB, conferir a extração, corrigir campos e associar cada item a um produto interno. Salvar a conferência não confirma preços: use **Confirmar itens válidos** após revisar os dados. Itens incompletos permanecem pendentes, e preços já confirmados não podem ser editados.
+A tela **Importar documentos** permite escolher fornecedor e enviar PDF, JPG, JPEG ou PNG de até 10 MB. A API lê o texto dos PDFs e aplica OCR quando necessário, inclusive em documentos escaneados e fotos. Campos ausentes ou não reconhecidos permanecem pendentes.
 
-A lista de importações permite reabrir o processamento após sair da tela ou recarregar a página, consultar falhas, abrir a tentativa original de um arquivo duplicado e baixar o PDF recebido.
+Use **Visualizar documento original** para abrir o PDF ou a imagem na própria tela e comparar com os campos preenchidos. O download do original também está disponível. O texto extraído pode conter erros e não substitui a conferência da imagem.
 
-Os resultados mostram preço anterior, atual, diferença em reais, variação percentual e classificação textual. A tela **Histórico** permite filtrar por produto, fornecedor e importação e consultar a apresentação comercial original de cada registro.
+Itens lidos por OCR ou por uma tabela genérica precisam ser conferidos e salvos individualmente, mesmo com produto já associado. Salvar a conferência não confirma preços: use **Confirmar itens válidos** após revisar os dados. Itens incompletos permanecem pendentes, e preços já confirmados não podem ser editados.
+
+A lista de importações permite reabrir o processamento após sair da tela ou recarregar a página, consultar falhas, abrir a tentativa original de um arquivo duplicado e baixar o arquivo recebido.
+
+Os resultados mostram preço anterior, atual, diferença em reais, variação percentual e classificação textual. A tela **Histórico** permite filtrar por produto, fornecedor e importação, consultar a apresentação comercial de cada registro e visualizar ou baixar seu documento original.
 
 Os PDFs do professor estão em `docs/exemplos`. O segundo formato não informa unidade: preencha esse campo somente após conferir a apresentação. Cada coluna de preço é um item independente; não confunda atacado, varejo, KG e fardo. Os dois originais têm preços iguais e não comprovam variação temporal por si só.
 
-O envio pode levar até 60 segundos. Se ocorrer falha ou timeout, consulte e atualize a lista antes de repetir a operação. A API registra tentativas duplicadas e impede duplicação silenciosa do histórico.
+O envio pode levar até dois minutos. Se ocorrer falha ou timeout, consulte e atualize a lista antes de repetir a operação. A API registra tentativas duplicadas e impede duplicação silenciosa do histórico.
 
-Os testes do frontend incluem validação do arquivo, envio multipart, correção de campos, confirmação, tratamento de erros e apresentação dos resultados.
+Os testes do frontend incluem validação dos formatos e do tamanho, envio multipart sem alterar os bytes, bloqueio de confirmação antes da conferência do OCR, correção de campos, confirmação, tratamento de erros e apresentação dos resultados. O roteiro completo de verificação no navegador está em [Testes finais](../docs/testes-finais.md).

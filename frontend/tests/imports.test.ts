@@ -1,30 +1,51 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatPercent, statusLabel, summary, validatePdf } from '../src/domain/imports.ts'
+import { canConfirm, formatPercent, statusLabel, summary, validateDocument } from '../src/domain/imports.ts'
 import type { ImportItem } from '../src/domain/imports.ts'
 import { request } from '../src/services/api.ts'
 
-test('aceita PDF até 10 MB e rejeita ausência, vazio, extensão diferente e excesso', () => {
-  assert.equal(validatePdf({ name: 'Fornecedor_1.PDF', size: 10 * 1024 * 1024 }), '')
-  assert.notEqual(validatePdf(null), '')
-  assert.notEqual(validatePdf({ name: 'arquivo.pdf', size: 0 }), '')
-  assert.notEqual(validatePdf({ name: 'arquivo.txt', size: 100 }), '')
-  assert.notEqual(validatePdf({ name: 'arquivo.pdf', size: 10 * 1024 * 1024 + 1 }), '')
+test('aceita PDF, JPG, JPEG e PNG até 10 MB, inclusive extensões maiúsculas', () => {
+  for (const extension of ['PDF', 'JPG', 'JPEG', 'PNG']) {
+    assert.equal(validateDocument({ name: `Fornecedor.${extension}`, size: 10 * 1024 * 1024 }), '')
+  }
 })
 
-test('envia PDF como multipart sem definir Content-Type manualmente', async t => {
-  const body = new FormData()
-  body.append('supplierId', 'fornecedor-1')
-  body.append('file', new File(['%PDF-1.7'], 'Fornecedor_1.pdf', { type: 'application/pdf' }))
+test('rejeita ausência, arquivo vazio, formato incompatível e excesso de tamanho', () => {
+  assert.notEqual(validateDocument(null), '')
+  for (const extension of ['pdf', 'jpg', 'jpeg', 'png']) {
+    assert.notEqual(validateDocument({ name: `arquivo.${extension}`, size: 0 }), '')
+    assert.notEqual(validateDocument({ name: `arquivo.${extension}`, size: 10 * 1024 * 1024 + 1 }), '')
+  }
+  for (const name of ['arquivo.txt', 'foto.gif', 'foto.heic', 'foto.jpg.exe', 'sem-extensao']) {
+    assert.notEqual(validateDocument({ name, size: 100 }), '')
+  }
+})
+
+test('envia documentos como multipart preservando bytes e deixando o navegador definir Content-Type', async t => {
   t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
     assert.equal(url, '/api/imports')
     assert.equal(options.method, 'POST')
     assert.equal((options.headers as Record<string, string>)['Content-Type'], undefined)
-    assert.equal(options.body, body)
+    const body = options.body as FormData
+    assert.equal(body.get('supplierId'), 'fornecedor-1')
+    assert.equal(await (body.get('file') as File).text(), 'bytes originais do documento')
     return Response.json({ batch: { id: 'importacao-1' }, items: [] })
   })
-  const result = await request<{ batch: { id: string } }>('/imports', { method: 'POST', body })
-  assert.equal(result.batch.id, 'importacao-1')
+  for (const [name, type] of [['tabela.pdf', 'application/pdf'], ['foto.jpg', 'image/jpeg'], ['foto.jpeg', 'image/jpeg'], ['foto.png', 'image/png']]) {
+    const body = new FormData()
+    body.append('supplierId', 'fornecedor-1')
+    body.append('file', new File(['bytes originais do documento'], name, { type }))
+    const result = await request<{ batch: { id: string } }>('/imports', { method: 'POST', body }, 120000)
+    assert.equal(result.batch.id, 'importacao-1')
+  }
+})
+
+test('OCR exige conferência mesmo com produto vinculado, preço e ausência de erro', () => {
+  const item = { confirmed: false, error: '', reviewRequired: true, productId: 'produto-1', price: 32 } as ImportItem
+  assert.equal(canConfirm(item), false)
+  assert.equal(canConfirm({ ...item, reviewRequired: false }), true)
+  assert.equal(canConfirm({ ...item, reviewRequired: false, confirmed: true }), false)
+  assert.equal(canConfirm({ ...item, reviewRequired: false, error: 'Informe a unidade.' }), false)
 })
 
 test('correção preserva campos ausentes e confirmação não reenvia o arquivo', async t => {

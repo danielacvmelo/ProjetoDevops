@@ -4,6 +4,7 @@ import type { ImportBatch, ImportItem, ImportView, PriceRecord } from '../domain
 import { formatDate } from '../domain/imports'
 import { useApiList } from '../hooks/useApiList'
 import PriceTable from '../components/PriceTable'
+import DocumentPreview from '../components/DocumentPreview'
 import { request } from '../services/api'
 
 export default function History() {
@@ -47,7 +48,7 @@ export default function History() {
     </div></section>
     {detailError && <p className="error" role="alert">{detailError}</p>}
     {busy && <p role="status">Consultando apresentação...</p>}
-    {detail && <section className="panel editor" aria-label="Apresentação original"><h2>{detail.item.description}</h2><p>{detail.item.unit} · {detail.item.packaging}</p><p>Arquivo: {detail.view.batch.fileName} · Importação: {detail.view.batch.id}</p><p className="source-line">Linha original: {detail.item.rawLine}</p><button type="button" onClick={() => setDetail(null)}>Fechar apresentação</button></section>}
+    {detail && <section className="panel editor" aria-label="Apresentação original"><h2>{detail.item.description}</h2><p>{detail.item.unit} · {detail.item.packaging}</p><p>Arquivo: {detail.view.batch.fileName} · Importação: {detail.view.batch.id}</p><p className="source-line">Texto extraído: {detail.item.rawLine}</p><DocumentPreview key={detail.view.batch.id} batch={detail.view.batch} /><button type="button" onClick={() => setDetail(null)}>Fechar apresentação</button></section>}
     <section className="panel" aria-label="Resultados do histórico" aria-busy={loading}>{loading ? <p className="empty" role="status">Carregando histórico...</p> : !error && <PriceTable records={filtered} productName={id => products.items.find(product => product.id === id)?.name || id} supplierName={id => suppliers.items.find(supplier => supplier.id === id)?.name || id} onDetails={showPresentation} busy={busy} />}</section>
   </>
 }

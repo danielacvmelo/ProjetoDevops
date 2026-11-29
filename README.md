@@ -8,9 +8,9 @@ Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos 
 
 Além da aplicação funcional, o projeto contempla práticas de DevOps: versionamento com Git, colaboração por Pull Requests, testes automatizados, integração contínua, containers e logs de processamento.
 
-**Status:** cadastros, envio e conferência de PDFs, associação de itens, confirmação de preços e consulta de histórico disponíveis no frontend e integrados à API Java. O backend inclui validações, migrações e configuração para PostgreSQL.
+**Status:** cadastros, envio e conferência de PDFs e imagens, associação de itens, confirmação de preços e consulta de histórico disponíveis no frontend e integrados à API Java. O backend inclui validações, migrações e configuração para PostgreSQL.
 
-O backend também oferece OCR local com Tesseract. Os campos reconhecidos por OCR exigem conferência antes de entrar no histórico. O seletor atual do frontend continua aceitando somente PDF; o envio de JPG e PNG está disponível pela API. Consulte [Reconhecimento de documentos](docs/ocr-documentos.md) para limites, instalação e testes.
+O backend oferece OCR local com Tesseract. A tela **Importar documentos** aceita PDF, JPG, JPEG e PNG, permite visualizar o arquivo original e exige a conferência dos campos reconhecidos por OCR antes de entrar no histórico. Consulte [Reconhecimento de documentos](docs/ocr-documentos.md) para limites, instalação e testes.
 
 ## Funcionalidades previstas
 
@@ -18,7 +18,7 @@ O backend também oferece OCR local com Tesseract. Os campos reconhecidos por OC
 
 - Cadastrar, consultar e editar produtos, incluindo unidade, preços e dados básicos de estoque.
 - Cadastrar e consultar fornecedores.
-- Enviar PDFs associados a um fornecedor e registrar cada tentativa de importação.
+- Enviar PDFs e imagens associados a um fornecedor e registrar cada tentativa de importação.
 - Extrair referência, descrição, unidade/embalagem, quantidade e preço, quando disponíveis.
 - Exibir os itens extraídos para conferência, correção e identificação de pendências.
 - Associar os itens dos fornecedores aos produtos internos e reutilizar vínculos confirmados.
@@ -38,7 +38,7 @@ O backend também oferece OCR local com Tesseract. Os campos reconhecidos por OC
 ## Fluxo de uso
 
 1. Cadastrar fornecedores e produtos internos.
-2. Selecionar um fornecedor e enviar seu PDF.
+2. Selecionar um fornecedor e enviar seu PDF ou imagem da tabela de preços.
 3. Conferir os dados extraídos, corrigir inconsistências e associar os itens aos produtos.
 4. Confirmar os itens válidos, preservando o histórico e identificando as pendências.
 5. Importar uma tabela posterior do mesmo fornecedor.
@@ -113,6 +113,8 @@ Os testes automatizados deverão cobrir, no mínimo:
 - Associação pendente.
 
 O workflow [Build e testes](.github/workflows/ci.yml) executa testes e builds do frontend e backend em pushes e Pull Requests. Falhas reprovam a execução. Os comandos, artifacts e limites estão documentados em [Integração contínua](docs/integracao-continua.md).
+
+O roteiro para conferir o sistema completo no navegador está em [Testes finais](docs/testes-finais.md).
 
 ## Demonstração final prevista
 
