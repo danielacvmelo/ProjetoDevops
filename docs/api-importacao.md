@@ -88,6 +88,6 @@ Os bytes originais ficam no banco, inclusive nas tentativas duplicadas. Não há
 
 Na pasta backend, execute mvn verify com Tesseract, português e inglês instalados. Os testes leem os PDFs originais de docs/exemplos e usam H2 em modo PostgreSQL, com as mesmas migrações SQL. As amostras de imagem e de PDF escaneado são derivadas dos originais em memória. Há alternativa de testes com Docker em [Reconhecimento de documentos](ocr-documentos.md). Confira também PostgreSQL e Docker Compose no ambiente de entrega.
 
-A interface React oferece envio, conferência, associação e confirmação em Importar PDF, inclusive PDFs escaneados. Seu seletor ainda aceita somente PDF; o envio de JPG e PNG nesta etapa é pela API. A tela Histórico permite consultar os preços confirmados e sua origem. Veja [frontend/README.md](../frontend/README.md).
+A interface React oferece envio de PDF, JPG, JPEG e PNG em **Importar documentos**, incluindo PDFs escaneados. Permite visualizar o original, conferir e associar os itens e confirmar os válidos. A tela Histórico permite consultar os preços confirmados e visualizar ou baixar o documento de origem. Veja [frontend/README.md](../frontend/README.md).
 
 A extração usa Apache PDFBox: https://pdfbox.apache.org/3.0/migration.html

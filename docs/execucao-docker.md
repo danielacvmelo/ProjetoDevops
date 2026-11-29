@@ -43,7 +43,7 @@ As portas são publicadas somente em `127.0.0.1`, para uso no próprio computado
 
 1. Confira `docker compose ps`: o banco e o frontend devem ficar healthy. O healthcheck do frontend faz uma consulta à API pelo Nginx, que acessa o banco. O backend aparece como running.
 2. Abra a página, cadastre produtos e fornecedores e recarregue para conferir a persistência.
-3. Em Importar PDF, envie um dos originais em `docs/exemplos`, confira os itens, faça as associações e confirme apenas os válidos.
+3. Em Importar documentos, envie um dos originais em `docs/exemplos` ou uma imagem JPG/PNG legível da tabela. Visualize o original, confira os itens, faça as associações e confirme apenas os válidos. Os itens lidos por OCR exigem conferência individual.
 4. No segundo layout, a unidade precisa de conferência manual. Não a deduza automaticamente do nome do produto.
 5. Consulte Histórico e os resultados da importação.
 6. Para conferir persistência após reinicialização, execute os comandos de parar e iniciar abaixo e consulte novamente os cadastros e o histórico.
@@ -73,7 +73,7 @@ docker compose down
 docker compose up -d --wait --wait-timeout 180
 ```
 
-O volume `postgres_data` preserva os cadastros, arquivos PDF e históricos. Não use a opção `-v` se quiser manter esses dados.
+O volume `postgres_data` preserva os cadastros, documentos recebidos e históricos. Não use a opção `-v` se quiser manter esses dados.
 
 Após alterar o código, reconstrua as imagens:
 
@@ -87,7 +87,9 @@ docker compose up --build -d --wait --wait-timeout 180
 - Porta ocupada: altere a variável da porta no `.env` e execute o Compose novamente.
 - Erro de senha: confira `DB_USER`, `DB_NAME` e `DB_PASSWORD`. Alterar essas variáveis depois de criar o volume não altera automaticamente usuários e senhas do PostgreSQL existente.
 - Frontend unhealthy ou erro 502: confira os logs do backend e do banco. A página pode estar disponível antes de a API terminar de iniciar.
-- Arquivo grande: o limite é 10 MB por PDF. O Nginx aceita a sobrecarga multipart, mantendo o limite do backend.
+- Arquivo grande: o limite é 10 MB por arquivo. O Nginx aceita a sobrecarga multipart, mantendo o limite do backend.
 - Falha ao baixar imagens ou dependências: confira a conexão e execute o build novamente.
 
 Os dois PDFs originais validam layouts diferentes e têm preços iguais. Eles não demonstram sozinhos todos os casos de variação temporal exigidos na apresentação.
+
+Para verificar os cadastros, importações, OCR, pendências, histórico e persistência numa única rodada, siga [Testes finais](testes-finais.md).

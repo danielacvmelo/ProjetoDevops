@@ -148,6 +148,6 @@ Os testes usam H2 em modo PostgreSQL, exclusivo do perfil `test`, aplicando a me
 - `src/main/resources/db/migration`: criação versionada das tabelas.
 - `src/test`: testes automatizados da API.
 
-A API de importação, conferência, associação e histórico está documentada em [docs/api-importacao.md](../docs/api-importacao.md). Os PDFs originais do professor e o roteiro de demonstração ficam em [docs/exemplos](../docs/exemplos/README.md). O frontend oferece as telas Importar PDF e Histórico para executar esse fluxo pelo navegador.
+A API de importação, conferência, associação e histórico está documentada em [docs/api-importacao.md](../docs/api-importacao.md). Os PDFs originais do professor e o roteiro de demonstração ficam em [docs/exemplos](../docs/exemplos/README.md). O frontend oferece as telas Importar documentos e Histórico para executar esse fluxo pelo navegador.
 
 A API também aceita imagens JPG e PNG e processa páginas de PDF escaneadas por OCR. Os documentos são detectados pelo conteúdo, preservados sem alteração e devolvidos com o tipo correto no download. Veja [Reconhecimento de documentos](../docs/ocr-documentos.md).

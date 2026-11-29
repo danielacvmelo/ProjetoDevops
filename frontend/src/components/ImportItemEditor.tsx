@@ -38,7 +38,8 @@ export default function ImportItemEditor({ item, products, onSave, onCancel, onB
 
   return <section className="panel editor" aria-labelledby="item-editor-title">
     <h2 id="item-editor-title">Conferir item: {item.description || 'Linha não reconhecida'}</h2>
-    <p className="source-line"><strong>Linha original do PDF:</strong> {item.rawLine}</p>
+    <p className="source-line"><strong>Texto extraído do documento:</strong> {item.rawLine}</p>
+    {item.reviewRequired && <p className="help">Confira todos os campos no documento original. Ao salvar, você registra essa conferência. Complete os dados ausentes e corrija possíveis erros de leitura.</p>}
     <form onSubmit={submit}>
       <fieldset className="fields" disabled={saving}>
         <Field label="Referência" maxLength={80} value={draft.reference} onChange={e => change('reference', e.target.value)} />
