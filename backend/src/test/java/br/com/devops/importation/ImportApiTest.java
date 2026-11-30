@@ -205,6 +205,34 @@ class ImportApiTest {
     }
 
     @Test
+    void listsOnlyConfirmedSupplierQuotesFromNewestImportFirst() throws Exception {
+        JsonNode first = nextTable("1");
+        String firstId = first.at("/batch/id").asText();
+        associate(first, first.at("/items/0"), null, "12");
+        String otherSupplier = create("/api/suppliers", "{\"name\":\"Outro fornecedor\"}");
+        String firstSupplier = supplierId;
+        supplierId = otherSupplier;
+        JsonNode second = nextTable("2");
+        String secondId = second.at("/batch/id").asText();
+        associate(second, second.at("/items/0"), null, "15");
+        associate(second, second.at("/items/1"), null, "8");
+        confirm(secondId);
+        confirm(firstId);
+        mvc.perform(get("/api/imports/supplier-quotes").param("productId", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].supplierId").value(otherSupplier))
+                .andExpect(jsonPath("$[1].importId").value(secondId))
+                .andExpect(jsonPath("$[2].supplierId").value(firstSupplier))
+                .andExpect(jsonPath("$[2].importId").value(firstId))
+                .andExpect(jsonPath("$[2].packaging").value("Preço KG"))
+                .andExpect(jsonPath("$[2].unit").value("KG"))
+                .andExpect(jsonPath("$[2].price").value(12));
+        mvc.perform(get("/api/imports/supplier-quotes").param("productId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void followsReviewedProductAcrossRenamesAbsenceAndReturn() throws Exception {
         JsonNode first = nextTable("1");
         for (JsonNode row : first.get("items")) associate(first, row, null, null);

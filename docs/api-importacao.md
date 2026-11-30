@@ -30,6 +30,7 @@ Veja [exemplos/README.md](exemplos/README.md) para o conteúdo dos originais e o
 | POST | /api/imports/{id}/confirm | Incorporar somente os preços válidos |
 | POST | /api/imports/{id}/reprocess | Extrair novamente uma tentativa sem preços confirmados |
 | GET | /api/imports/history | Histórico; filtros productId, supplierId e importId |
+| GET | /api/imports/supplier-quotes | Preços confirmados do produto indicado em productId, com unidade, apresentação, quantidade, fornecedor e data da importação |
 
 POST de arquivo retorna 201 e Location. Confira batch.status: recebimento não significa extração bem-sucedida. PDFs inválidos ou protegidos geram uma tentativa com FALHA; duplicados geram DUPLICADA e duplicateOf, sem novos itens ou preços. Fornecedor inexistente retorna 404.
 

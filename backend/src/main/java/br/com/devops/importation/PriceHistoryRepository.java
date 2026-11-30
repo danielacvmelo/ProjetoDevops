@@ -12,4 +12,14 @@ public interface PriceHistoryRepository extends JpaRepository<PriceHistory, UUID
             order by b.createdAt desc, b.id desc, h.createdAt desc, h.id desc
             """)
     List<ImportItem> previousItems(UUID supplierId, java.time.Instant before, Set<UUID> products);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select new br.com.devops.importation.SupplierQuote(h.id, h.supplierId, b.id, b.createdAt,
+                    i.unit, i.packaging, i.quantity, h.price)
+            from PriceHistory h join ImportItem i on i.id = h.itemId
+            join ImportBatch b on b.id = h.importId
+            where h.productId = :productId and i.confirmed = true and h.price > 0
+            order by b.createdAt desc, b.id desc, h.createdAt desc, h.id desc
+            """)
+    List<SupplierQuote> supplierQuotes(UUID productId);
 }

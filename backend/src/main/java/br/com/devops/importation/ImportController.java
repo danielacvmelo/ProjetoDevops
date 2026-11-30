@@ -56,6 +56,11 @@ public class ImportController {
         return service.reprocess(id);
     }
 
+    @GetMapping("/supplier-quotes")
+    public List<SupplierQuote> supplierQuotes(@RequestParam UUID productId) {
+        return service.supplierQuotes(productId);
+    }
+
     @GetMapping("/history")
     public List<PriceHistory> history(@RequestParam(required = false) UUID productId,
                                      @RequestParam(required = false) UUID supplierId,
