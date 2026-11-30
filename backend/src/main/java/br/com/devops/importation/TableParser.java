@@ -18,6 +18,14 @@ public class TableParser {
         this.pdf = pdf;
     }
 
+    public Parsed read(List<DocumentWord> words) {
+        Parsed positioned = new LayoutTableParser().read(words);
+        Parsed textual = read(DocumentWord.text(words));
+        boolean established = textual.recognized() && textual.items().stream().noneMatch(item -> item.reviewRequired);
+        if (established && identified(textual) == textual.items().size() && identified(textual) >= identified(positioned)) return textual;
+        return positioned.recognized() && !positioned.items().isEmpty() ? positioned : textual;
+    }
+
     public Parsed read(String text) {
         try {
             return new Parsed(true, pdf.parse(text.replaceAll("(?iu)\\b(preço|preco)\\s*(kg|fardo)\\b", "$1 $2")));

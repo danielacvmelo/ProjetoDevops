@@ -12,6 +12,8 @@ Além da aplicação funcional, o projeto contempla práticas de DevOps: version
 
 O backend oferece OCR local com Tesseract. A tela **Importar documentos** aceita PDF, JPG, JPEG e PNG, permite visualizar o arquivo original e exige a conferência dos campos reconhecidos por OCR antes de entrar no histórico. Consulte [Reconhecimento de documentos](docs/ocr-documentos.md) para limites, instalação e testes.
 
+Produtos reconhecidos são localizados ou cadastrados automaticamente com as informações disponíveis, incluindo referências, unidade, categoria e preços de origem quando identificados. Os novos cadastros ficam inativos para conferência e complemento na tela Produtos. Os dados de apresentações e quantidades ficam preservados nas observações, sem movimentar o estoque da loja. Importações sem preços confirmados podem ser extraídas novamente após uma correção de leitura.
+
 ## Funcionalidades previstas
 
 ### MVP — versão mínima obrigatória
@@ -37,9 +39,9 @@ O backend oferece OCR local com Tesseract. A tela **Importar documentos** aceita
 
 ## Fluxo de uso
 
-1. Cadastrar fornecedores e produtos internos.
+1. Cadastrar fornecedores; produtos internos existentes podem ser aproveitados automaticamente.
 2. Selecionar um fornecedor e enviar seu PDF ou imagem da tabela de preços.
-3. Conferir os dados extraídos, corrigir inconsistências e associar os itens aos produtos.
+3. Conferir os dados extraídos e os produtos localizados ou cadastrados automaticamente, completar campos e corrigir associações quando necessário.
 4. Confirmar os itens válidos, preservando o histórico e identificando as pendências.
 5. Importar uma tabela posterior do mesmo fornecedor.
 6. Consultar as variações de preços e os registros históricos.

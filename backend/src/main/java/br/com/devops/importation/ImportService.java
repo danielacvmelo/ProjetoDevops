@@ -31,9 +31,10 @@ public class ImportService {
     private final ProductRepository products;
     private final DocumentExtractor extractor;
     private final EntityManager entityManager;
+    private final ImportedProducts catalog;
 
     public ImportService(ImportRepository batches, ImportItemRepository items, SupplierLinkRepository links,
-                         PriceHistoryRepository history, ProductRepository products, DocumentExtractor extractor, EntityManager entityManager) {
+                         PriceHistoryRepository history, ProductRepository products, DocumentExtractor extractor, EntityManager entityManager, ImportedProducts catalog) {
         this.batches = batches;
         this.items = items;
         this.links = links;
@@ -41,6 +42,7 @@ public class ImportService {
         this.products = products;
         this.extractor = extractor;
         this.entityManager = entityManager;
+        this.catalog = catalog;
     }
 
     public List<ImportBatch> list(UUID supplierId) {
@@ -49,7 +51,7 @@ public class ImportService {
 
     public ImportView view(UUID id) {
         ImportBatch batch = find(id);
-        return new ImportView(batch, items.findByImportIdOrderByLineNumberAsc(id));
+        return withAbsences(batch, items.findByImportIdOrderByLineNumberAsc(id));
     }
 
     public ImportBatch find(UUID id) {
@@ -79,9 +81,29 @@ public class ImportService {
             log.warn("Importação {} duplicada de {}", batch.id, batch.duplicateOf);
             return new ImportView(batch, List.of());
         }
+        return extract(batch);
+    }
+
+    @Transactional
+    public ImportView reprocess(UUID id) {
+        ImportBatch batch = lockBatch(id);
+        List<ImportItem> rows = items.findByImportIdOrderByLineNumberAsc(id);
+        if ("DUPLICADA".equals(batch.status) || rows.stream().anyMatch(item -> item.confirmed))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente importações sem preços confirmados podem ser extraídas novamente.");
+        items.deleteAll(rows);
+        items.flush();
+        batch.itemCount = 0;
+        batch.status = "PENDENTE";
+        batch.error = "";
+        batch.extractionWarning = "";
+        batch.extractionMethod = "NONE";
+        return extract(batch);
+    }
+
+    private ImportView extract(ImportBatch batch) {
         List<ImportItem> extracted;
         try {
-            DocumentExtraction result = extractor.extract(bytes);
+            DocumentExtraction result = extractor.extract(batch.fileData);
             extracted = result.items();
             batch.mediaType = result.mediaType();
             batch.extractionMethod = result.method();
@@ -96,8 +118,9 @@ public class ImportService {
         batch.itemCount = extracted.size();
         for (ImportItem item : extracted) {
             item.importId = batch.id;
-            links.findBySupplierIdAndItemKey(supplierId, key(item)).ifPresent(link -> item.productId = link.productId);
+            links.findBySupplierIdAndItemKey(batch.supplierId, key(item)).ifPresent(link -> item.productId = link.productId);
         }
+        catalog.assign(extracted);
         validateItems(extracted);
         items.saveAll(extracted);
         batch.status = extracted.stream().anyMatch(item -> !item.error.isEmpty()) ? "PENDENTE" : "PRONTA";
@@ -121,7 +144,10 @@ public class ImportService {
         item.packaging = Text.clean(request.packaging());
         item.quantity = request.quantity();
         item.price = request.price();
+        if (!Objects.equals(item.productId, request.productId())) item.productCreated = false;
         item.productId = request.productId();
+        if (request.category() != null) item.category = Text.clean(request.category());
+        catalog.assign(List.of(item));
         item.reviewRequired = false;
         validateItems(rows);
         if (item.productId != null && !item.description.isBlank() && !item.unit.isBlank() && !item.packaging.isBlank()) {
@@ -142,6 +168,11 @@ public class ImportService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta tentativa não pode ser confirmada.");
         List<ImportItem> rows = items.findByImportIdOrderByLineNumberAsc(id);
         validateItems(rows);
+        Set<UUID> productIds = new HashSet<>();
+        for (ImportItem row : rows) if (!row.confirmed && row.error.isEmpty()) productIds.add(row.productId);
+        Map<Presentation, List<ImportItem>> previous = productIds.isEmpty() ? Map.of()
+                : byPresentation(history.previousItems(batch.supplierId, batch.createdAt, productIds));
+        var current = byPresentation(rows);
         int count = 0;
         for (ImportItem item : rows) {
             if (item.confirmed || !item.error.isEmpty()) continue;
@@ -152,8 +183,8 @@ public class ImportService {
             record.productId = item.productId;
             record.itemKey = key(item);
             record.price = item.price;
-            record.previousPrice = history.findFirstBySupplierIdAndItemKeyOrderByCreatedAtDescIdDesc(batch.supplierId, record.itemKey)
-                    .map(value -> value.price).orElse(null);
+            Presentation presentation = new Presentation(item);
+            record.previousPrice = previousPrice(item, previous.getOrDefault(presentation, List.of()), current.get(presentation).size());
             PriceComparison comparison = PriceComparison.compare(record.previousPrice, record.price);
             record.classification = comparison.classification();
             record.difference = comparison.difference();
@@ -165,8 +196,48 @@ public class ImportService {
             count++;
         }
         status(batch, rows);
+        if (count > 0 && "CONCLUIDA".equals(batch.status))
+            batch.comparisonImportId = batches.previousComplete(batch.supplierId, batch.createdAt).orElse(null);
         log.info("Importação {} confirmada: {} novos preços, status {}", batch.id, count, batch.status);
-        return new ImportView(batch, rows);
+        return withAbsences(batch, rows);
+    }
+
+    private record Presentation(UUID product, String unit, String packaging, BigDecimal quantity) {
+        Presentation(ImportItem item) {
+            this(item.productId, Text.normalize(item.unit), Text.normalize(item.packaging),
+                    item.quantity == null ? null : item.quantity.stripTrailingZeros());
+        }
+    }
+
+    private Map<Presentation, List<ImportItem>> byPresentation(List<ImportItem> rows) {
+        return rows.stream().collect(java.util.stream.Collectors.groupingBy(Presentation::new));
+    }
+
+    private BigDecimal previousPrice(ImportItem item, List<ImportItem> previous, int currentCount) {
+        if (previous.isEmpty()) return null;
+        var latest = previous.getFirst();
+        long candidates = previous.stream().filter(row -> row.importId.equals(latest.importId)).count();
+        if (currentCount == 1 && candidates == 1) return latest.price;
+        String exact = key(item);
+        return previous.stream().filter(row -> key(row).equals(exact)).map(row -> row.price).findFirst().orElse(null);
+    }
+
+    private ImportView withAbsences(ImportBatch batch, List<ImportItem> rows) {
+        if (batch.comparisonImportId == null) return new ImportView(batch, rows);
+        var current = byPresentation(rows);
+        var previous = items.findByImportIdOrderByLineNumberAsc(batch.comparisonImportId);
+        var absent = new ArrayList<ImportItem>();
+        for (var group : byPresentation(previous).entrySet()) {
+            var present = current.getOrDefault(group.getKey(), List.of());
+            if (present.isEmpty()) absent.addAll(group.getValue());
+            else if (present.size() < group.getValue().size()) {
+                var keys = present.stream().map(ImportService::key).collect(java.util.stream.Collectors.toSet());
+                var missing = group.getValue().stream().filter(row -> !keys.contains(key(row))).toList();
+                if (missing.size() == group.getValue().size() - present.size()) absent.addAll(missing);
+            }
+        }
+        absent.sort(Comparator.comparingInt(row -> row.lineNumber));
+        return new ImportView(batch, rows, absent);
     }
 
     public List<PriceHistory> history(UUID productId, UUID supplierId, UUID importId) {
@@ -182,7 +253,7 @@ public class ImportService {
 
     private void validateItems(List<ImportItem> rows) {
         Map<String, Long> counts = new HashMap<>();
-        for (ImportItem item : rows) counts.merge(key(item), 1L, Long::sum);
+        for (ImportItem item : rows) if (!item.description.isBlank() && !item.packaging.isBlank()) counts.merge(key(item), 1L, Long::sum);
         for (ImportItem item : rows) {
             if (item.confirmed) continue;
             List<String> errors = new ArrayList<>();
@@ -193,7 +264,7 @@ public class ImportService {
             if (item.price == null || item.price.signum() <= 0) errors.add("Preço ausente, zero ou inválido.");
             if (item.quantity != null && item.quantity.signum() <= 0) errors.add("Quantidade inválida.");
             if (item.productId == null) errors.add("Associe um produto interno.");
-            if (counts.get(key(item)) > 1) errors.add("Apresentação repetida no documento; corrija a identificação.");
+            if (counts.getOrDefault(key(item), 0L) > 1) errors.add("Apresentação repetida no documento; corrija a identificação.");
             item.error = String.join(" ", errors);
             item.classification = errors.isEmpty() ? "PRONTO" : "PENDENTE";
         }

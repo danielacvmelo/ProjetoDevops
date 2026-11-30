@@ -93,11 +93,15 @@ Se o backend estiver indisponível, o sistema exibirá um erro e não usará arm
 
 A tela **Importar documentos** permite escolher fornecedor e enviar PDF, JPG, JPEG ou PNG de até 10 MB. A API lê o texto dos PDFs e aplica OCR quando necessário, inclusive em documentos escaneados e fotos. Campos ausentes ou não reconhecidos permanecem pendentes.
 
+Produtos reconhecidos são localizados ou cadastrados automaticamente. Novos cadastros ficam inativos, disponíveis em **Produtos → Conferir cadastro**, com o máximo de informações identificado e observações que preservam referências, apresentações, quantidades e preços de origem. Complete os campos ausentes antes de ativar o produto. Estoque zerado é um valor inicial de cadastro, sem movimentação causada pela tabela do fornecedor.
+
 Use **Visualizar documento original** para abrir o PDF ou a imagem na própria tela e comparar com os campos preenchidos. O download do original também está disponível. O texto extraído pode conter erros e não substitui a conferência da imagem.
 
 Itens lidos por OCR ou por uma tabela genérica precisam ser conferidos e salvos individualmente, mesmo com produto já associado. Salvar a conferência não confirma preços: use **Confirmar itens válidos** após revisar os dados. Itens incompletos permanecem pendentes, e preços já confirmados não podem ser editados.
 
 A lista de importações permite reabrir o processamento após sair da tela ou recarregar a página, consultar falhas, abrir a tentativa original de um arquivo duplicado e baixar o arquivo recebido.
+
+**Extrair novamente** permite aplicar uma versão corrigida do leitor a uma tentativa sem preços confirmados. A interface confirma a substituição dos itens e das correções ainda não confirmadas. O arquivo original é preservado e o catálogo é recarregado. Importações com preços confirmados não permitem essa operação.
 
 Os resultados mostram preço anterior, atual, diferença em reais, variação percentual e classificação textual. A tela **Histórico** permite filtrar por produto, fornecedor e importação, consultar a apresentação comercial de cada registro e visualizar ou baixar seu documento original.
 

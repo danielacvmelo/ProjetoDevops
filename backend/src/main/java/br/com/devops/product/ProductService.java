@@ -50,6 +50,7 @@ public class ProductService {
         product.stock = request.stock();
         product.minimumStock = request.minimumStock();
         product.status = request.status();
+        if (request.notes() != null) product.notes = Text.clean(request.notes());
         product.searchKey = Text.normalize(product.name + " " + product.code + " " + product.category);
         return repository.saveAndFlush(product);
     }

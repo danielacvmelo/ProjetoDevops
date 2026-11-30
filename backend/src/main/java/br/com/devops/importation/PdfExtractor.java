@@ -28,18 +28,24 @@ public class PdfExtractor {
     }
 
     List<ImportItem> parse(String text) throws IOException {
-        String normalized = Text.normalize(text);
+        text = text.replace('|', ' ').replace('¦', ' ').replaceAll("(?<=\\d)\\s*([,.])\\s*(?=\\d)", "$1");
+        String normalized = Text.normalize(text).replaceAll("\\s+", " ");
         boolean first = normalized.contains("ref. interna") && normalized.contains("preco kg") && normalized.contains("preco fardo");
         boolean second = normalized.contains("descricao") && normalized.contains("atacado") && normalized.contains("varejo");
         if (first == second) throw new IOException("Layout não reconhecido ou ambíguo. Use um dos formatos do professor.");
         List<ImportItem> items = new ArrayList<>();
         int lineNumber = 0;
+        boolean started = false;
         for (String line : text.split("\\R")) {
             lineNumber++;
-            String raw = line.strip();
+            String raw = line.strip().replaceAll("\\s+", " ");
             String header = Text.normalize(raw);
-            if (raw.isBlank() || (first && header.startsWith("ref. interna")) ||
-                    (second && header.startsWith("descricao") && header.contains("atacado"))) continue;
+            boolean tableHeader = first ? header.contains("preco") && header.contains("fardo") : header.contains("atacado") && header.contains("varejo");
+            if (tableHeader) { started = true; continue; }
+            if (!started || raw.isBlank()) continue;
+            if (header.matches("ref\\.?|interna|unidade|produto")) continue;
+            if (header.matches("^(observacao|condicoes|valores sujeitos|page \\d|pagina \\d).*")) break;
+            if (!raw.matches(".*\\p{L}{3}.*")) continue;
             Matcher match = (first ? FIRST : SECOND).matcher(raw);
             if (match.matches()) {
                 String reference = first ? match.group(1) : "";
@@ -73,6 +79,7 @@ public class PdfExtractor {
         ImportItem item = new ImportItem();
         item.lineNumber = lineNumber;
         item.rawLine = raw.substring(0, Math.min(2000, raw.length()));
+        item.description = raw.substring(0, Math.min(300, raw.length()));
         item.error = "Linha não reconhecida. Corrija os campos antes de confirmar.";
         return item;
     }

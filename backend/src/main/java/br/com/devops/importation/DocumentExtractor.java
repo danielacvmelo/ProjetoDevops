@@ -40,7 +40,7 @@ public class DocumentExtractor {
                     stripper.setStartPage(page + 1);
                     stripper.setEndPage(page + 1);
                     String text = stripper.getText(document);
-                    TableParser.Parsed parsed = tables.read(text);
+                    TableParser.Parsed parsed = tables.read(PdfWords.read(document, page));
                     if (parsed.recognized() && tables.identified(parsed) > 0) {
                         items.addAll(parsed.items());
                         methods.add("TEXT");
@@ -77,19 +77,68 @@ public class DocumentExtractor {
     }
 
     private List<ImportItem> image(BufferedImage image, long deadline) throws IOException {
+        image = ImagePreparation.document(image);
         TableParser.Parsed best = new TableParser.Parsed(false, List.of());
         Double confidence = null;
         for (int angle : new int[]{0, 90, 180, 270}) {
-            OcrEngine.Read read = ocr.read(ImagePreparation.prepare(image, angle), deadline);
-            TableParser.Parsed parsed = tables.read(read.text());
-            if (tables.identified(parsed) > tables.identified(best) || (best.items().isEmpty() && !parsed.items().isEmpty())) {
-                best = parsed;
-                confidence = read.confidence();
+            BufferedImage prepared = ImagePreparation.prepare(image, angle);
+            BufferedImage readable = ImagePreparation.readable(prepared);
+            OcrEngine.Read first = null;
+            for (int mode : new int[]{3, 6}) {
+                OcrEngine.Read read = ocr.read(readable, deadline, mode);
+                List<DocumentWord> longWords = read.words().stream().filter(word -> word.text().length() >= 4).toList();
+                if (longWords.size() >= 3 && longWords.stream().filter(word -> word.width() < word.height()).count() > longWords.size() * 0.6) continue;
+                if (first == null) first = read;
+                else if (new LayoutTableParser().tableHeader(first.words()).isEmpty() && new LayoutTableParser().tableHeader(read.words()).isPresent()) first = read;
+                TableParser.Parsed parsed = tables.read(read.words());
+                if (tables.identified(parsed) > tables.identified(best) || (best.items().isEmpty() && !parsed.items().isEmpty())) {
+                    best = parsed;
+                    confidence = read.confidence();
+                }
             }
-            if (parsed.recognized() && tables.identified(parsed) > 0) {
-                best = parsed;
-                confidence = read.confidence();
-                break;
+            var bands = ImagePreparation.tableRows(prepared);
+            var header = first == null ? Optional.<LayoutTableParser.Header>empty() : new LayoutTableParser().tableHeader(first.words());
+            if (!bands.isEmpty()) {
+                LayoutTableParser.Header discovered = null;
+                List<DocumentWord> recovered = new ArrayList<>();
+                double totalConfidence = 0;
+                int samples = 0;
+                for (var band : bands) {
+                    if (discovered == null && header.isPresent() && band.getCenterY() > header.get().bottom()) {
+                        discovered = header.get();
+                        recovered.addAll(discovered.words());
+                    }
+                    if (discovered != null && band.getCenterY() <= discovered.bottom()) continue;
+                    List<DocumentWord> bandWords = new ArrayList<>();
+                    boolean headerCandidate = discovered == null && header.isPresent() && band.getCenterY() >= header.get().words().stream().mapToDouble(DocumentWord::y).min().orElse(0);
+                    var cells = discovered == null && !headerCandidate ? List.of(band) : ImagePreparation.tableCells(prepared, band);
+                    for (var cell : cells) {
+                        BufferedImage crop = new BufferedImage(cell.width + 20, cell.height + 20, BufferedImage.TYPE_INT_RGB);
+                        var graphics = crop.createGraphics();
+                        graphics.setColor(java.awt.Color.WHITE);
+                        graphics.fillRect(0, 0, crop.getWidth(), crop.getHeight());
+                        graphics.drawImage(readable.getSubimage(cell.x, cell.y, cell.width, cell.height), 10, 10, null);
+                        graphics.dispose();
+                        boolean numeric = discovered != null && new LayoutTableParser().priceCell(discovered, cell);
+                        OcrEngine.Read read = ocr.read(crop, deadline, !numeric && discovered != null && cell.width < band.width * 0.25 ? 7 : 6, numeric);
+                        for (DocumentWord word : read.words()) bandWords.add(new DocumentWord(word.x() + cell.x - 10, word.y() + cell.y - 10, word.width(), word.height(), word.text()));
+                        if (read.confidence() != null) { totalConfidence += read.confidence(); samples++; }
+                    }
+                    if (discovered == null) {
+                        discovered = new LayoutTableParser().tableHeader(bandWords).orElse(null);
+                        if (discovered != null) recovered.addAll(discovered.words());
+                    } else recovered.addAll(bandWords);
+                }
+                TableParser.Parsed parsed = tables.read(recovered);
+                if (tables.identified(parsed) >= tables.identified(best) && !parsed.items().isEmpty()) {
+                    best = parsed;
+                    confidence = samples == 0 ? null : totalConfidence / samples;
+                }
+                if (discovered != null) {
+                    int expected = 0;
+                    for (var band : bands) if (band.getCenterY() > discovered.bottom()) expected += discovered.prices();
+                    if (expected > 0 && tables.identified(best) >= expected && best.items().stream().allMatch(item -> item.price != null)) break;
+                }
             }
         }
         for (ImportItem item : best.items()) {

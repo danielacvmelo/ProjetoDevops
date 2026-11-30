@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OcrEngine {
-    public record Read(String text, Double confidence) {}
+    public record Read(String text, Double confidence, List<DocumentWord> words) {}
     private final String command;
     private final int timeout;
     private final Semaphore slot = new Semaphore(1);
@@ -25,6 +25,14 @@ public class OcrEngine {
     }
 
     public Read read(BufferedImage image, long deadline) throws IOException {
+        return read(image, deadline, 3);
+    }
+
+    public Read read(BufferedImage image, long deadline, int mode) throws IOException {
+        return read(image, deadline, mode, false);
+    }
+
+    public Read read(BufferedImage image, long deadline, int mode, boolean numeric) throws IOException {
         Path directory = null;
         Process process = null;
         boolean acquired = false;
@@ -35,33 +43,32 @@ public class OcrEngine {
             Path source = directory.resolve("entrada.png");
             Path output = directory.resolve("saida");
             ImageIO.write(image, "png", source.toFile());
-            process = new ProcessBuilder(command, source.toString(), output.toString(), "-l", "por+eng", "--psm", "6", "tsv")
-                    .redirectErrorStream(true).redirectOutput(directory.resolve("processo.log").toFile()).start();
+            List<String> arguments = new ArrayList<>(List.of(command, source.toString(), output.toString(), "-l", "por+eng", "--psm", Integer.toString(mode)));
+            if (numeric) arguments.addAll(List.of("-c", "tessedit_char_whitelist=0123456789.,R$-"));
+            arguments.add("tsv");
+            var builder = new ProcessBuilder(arguments)
+                    .redirectErrorStream(true).redirectOutput(directory.resolve("processo.log").toFile());
+            builder.environment().put("OMP_THREAD_LIMIT", "1");
+            process = builder.start();
             if (!process.waitFor(Math.max(1, Math.min(Duration.ofSeconds(timeout).toMillis(), remaining(deadline))), TimeUnit.MILLISECONDS)) {
                 throw new IOException("O OCR excedeu o tempo limite. Divida o documento em arquivos menores.");
             }
             if (process.exitValue() != 0) throw new IOException("O OCR não conseguiu ler a imagem. Confira a instalação e a qualidade do arquivo.");
             Path tsv = directory.resolve("saida.tsv");
             if (!Files.exists(tsv) || Files.size(tsv) > 5000000) throw new IOException("Saída do OCR inválida ou muito extensa.");
-            StringBuilder text = new StringBuilder();
-            String previous = "";
+            List<DocumentWord> recognized = new ArrayList<>();
             double confidence = 0;
             int words = 0;
             for (String line : Files.readAllLines(tsv, StandardCharsets.UTF_8)) {
                 String[] cells = line.split("\t", 12);
                 if (cells.length != 12 || !cells[0].equals("5") || cells[11].isBlank()) continue;
-                String key = String.join(":", cells[1], cells[2], cells[3], cells[4]);
-                if (!key.equals(previous)) {
-                    if (!text.isEmpty()) text.append('\n');
-                    previous = key;
-                } else text.append(' ');
-                text.append(cells[11]);
                 try {
+                    recognized.add(new DocumentWord(Integer.parseInt(cells[6]), Integer.parseInt(cells[7]), Integer.parseInt(cells[8]), Integer.parseInt(cells[9]), cells[11]));
                     double value = Double.parseDouble(cells[10]);
                     if (value >= 0) { confidence += value; words++; }
                 } catch (NumberFormatException ignored) {}
             }
-            return new Read(text.toString(), words == 0 ? null : confidence / words);
+            return new Read(DocumentWord.text(recognized), words == 0 ? null : confidence / words, recognized);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IOException("OCR interrompido.", exception);

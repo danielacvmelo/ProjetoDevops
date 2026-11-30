@@ -24,4 +24,7 @@ public class ImportItem {
     @Column(name = "review_required", nullable = false) public boolean reviewRequired;
     @Column(name = "ocr_confidence") public Double ocrConfidence;
     @Column(name = "extraction_warning", nullable = false, length = 1000) public String extractionWarning = "";
+    @Column(name = "product_created", nullable = false) public boolean productCreated;
+    @Column(nullable = false, length = 100) public String category = "";
+    @Column(name = "source_details", nullable = false, length = 4000) public String sourceDetails = "";
 }

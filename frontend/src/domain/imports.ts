@@ -30,9 +30,12 @@ export type ImportItem = {
   reviewRequired: boolean
   ocrConfidence: number | null
   extractionWarning: string
+  productCreated: boolean
+  category: string
+  sourceDetails: string
 }
 
-export type ImportView = { batch: ImportBatch; items: ImportItem[] }
+export type ImportView = { batch: ImportBatch; items: ImportItem[]; absentItems: ImportItem[] }
 
 export type PriceRecord = {
   id: string

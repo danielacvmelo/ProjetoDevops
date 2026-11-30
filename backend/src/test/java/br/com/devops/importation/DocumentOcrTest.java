@@ -22,7 +22,11 @@ class DocumentOcrTest {
     @Test void readsPngWithRealOcr() throws Exception { valid(extractor.extract(OcrSamples.image("png", 0))); }
     @Test void readsJpegWithRealOcr() throws Exception { valid(extractor.extract(OcrSamples.image("jpeg", 0))); }
     @Test void readsRotatedPhotos() throws Exception {
-        for (int angle : new int[]{90, 180, 270}) valid(extractor.extract(OcrSamples.image("jpeg", angle)));
+        for (int angle : new int[]{90, 180, 270}) {
+            var result = extractor.extract(OcrSamples.image("jpeg", angle));
+            assertThat(result.items()).as("Rotação " + angle + " " + result.items().stream().map(item -> item.rawLine).toList()).hasSize(4);
+            valid(result);
+        }
     }
     @Test void readsSkewedPhoto() throws Exception { valid(extractor.extract(OcrSamples.skewed())); }
     @Test void readsScannedPdf() throws Exception { valid(extractor.extract(OcrSamples.scan(false))); }

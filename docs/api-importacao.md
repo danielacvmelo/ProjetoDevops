@@ -1,6 +1,6 @@
 # API de importação de documentos
 
-A API usa Java/Spring Boot e PostgreSQL. A migração V2 adiciona importações, itens, vínculos e histórico. A migração V3 acrescenta tipo de arquivo, método de extração, avisos e controle da conferência do OCR, preservando os registros anteriores.
+A API usa Java/Spring Boot e PostgreSQL. A migração V2 adiciona importações, itens, vínculos e histórico. A V3 acrescenta os metadados de OCR. A V4 acrescenta cadastro automático, categoria, informações de origem e um bloqueio transacional para evitar criação concorrente de produtos duplicados. As migrações anteriores são preservadas.
 
 ## Formatos suportados
 
@@ -12,7 +12,7 @@ Cada linha de produto gera dois itens, um por coluna de preço. A coluna comerci
 
 Unidades e referências ausentes ficam vazias. Quantidade não informada permanece null. Um item sem unidade deve ser corrigido manualmente antes da confirmação. Em especial, 40G no nome não é usado para inventar uma unidade ou quantidade.
 
-A API aceita PDF, JPG e PNG, identificados pelos bytes do arquivo. Páginas sem tabela textual reconhecida passam pelo Tesseract local. PDFs mistos são processados página a página. Há leitura de tabelas simples com descrição/produto e preço/valor na última coluna, com referência, unidade e quantidade opcionais na ordem documentada. Essa leitura genérica exige conferência.
+A API aceita PDF, JPG e PNG, identificados pelos bytes do arquivo. PDFs com texto fornecem também as posições dos caracteres. Páginas sem tabela textual reconhecida passam pelo Tesseract local. PDFs mistos são processados página a página. A leitura identifica cabeçalhos e posições de colunas, incluindo descrição/produto, referência/código, unidade, quantidade, apresentação, categoria e preços. A ordem pode variar. Tabelas com grades têm recuperação adicional por células. Essa interpretação exige conferência e não representa suporte universal a qualquer documento.
 
 Outros layouts com texto legível permanecem como linhas pendentes, sem inventar preços ou unidades. Arquivos ilegíveis, incompatíveis, protegidos ou acima dos limites geram FALHA. O antigo formato fictício com ponto e vírgula não tem interpretação específica. Não há suporte universal a tabelas. Veja [Reconhecimento de documentos](ocr-documentos.md).
 
@@ -28,6 +28,7 @@ Veja [exemplos/README.md](exemplos/README.md) para o conteúdo dos originais e o
 | GET | /api/imports/{id}/file | Baixar os bytes originais do arquivo |
 | PUT | /api/imports/{id}/items/{itemId} | Corrigir e associar um item |
 | POST | /api/imports/{id}/confirm | Incorporar somente os preços válidos |
+| POST | /api/imports/{id}/reprocess | Extrair novamente uma tentativa sem preços confirmados |
 | GET | /api/imports/history | Histórico; filtros productId, supplierId e importId |
 
 POST de arquivo retorna 201 e Location. Confira batch.status: recebimento não significa extração bem-sucedida. PDFs inválidos ou protegidos geram uma tentativa com FALHA; duplicados geram DUPLICADA e duplicateOf, sem novos itens ou preços. Fornecedor inexistente retorna 404.
@@ -35,6 +36,18 @@ POST de arquivo retorna 201 e Location. Confira batch.status: recebimento não s
 O detalhe contém batch, com os metadados, e items, com os itens extraídos. O binário não aparece no JSON. A quantidade de itens está em batch.itemCount. Os identificadores são UUID.
 
 `batch.mediaType` informa o tipo detectado; `batch.extractionMethod` pode ser `TEXT`, `OCR`, `MIXED` ou `NONE`. `batch.extractionWarning` contém orientações. Cada item inclui `reviewRequired`, `ocrConfidence` e `extractionWarning`. A confiança é uma média do reconhecimento das palavras da imagem, sem garantia sobre a correção das colunas ou dos preços. O download usa o tipo detectado e uma extensão correspondente.
+
+Os itens também incluem `category`, `sourceDetails` e `productCreated`. O último indica que aquela linha originou um novo cadastro. Modalidades diferentes podem apontar para o mesmo produto, mantendo preços e histórico separados. A interface recarrega o catálogo depois da extração.
+
+## Cadastro automático
+
+O sistema procura vínculos existentes e correspondências exatas de nome e unidade normalizados. Uma unidade ausente pode aproveitar um único produto com o mesmo nome, sem preencher a unidade do documento por suposição. Correspondências ambíguas continuam pendentes de escolha manual.
+
+Sem correspondência, um item com identificação e campos reconhecidos suficientes origina um produto inativo para conferência. A referência é aproveitada como código quando estiver disponível; colisões de códigos recebem um identificador interno, preservando a referência original nas observações. A identidade da importação evita repetir cadastros nas reextrações e nas diferentes apresentações do mesmo produto.
+
+Nome, unidade, categoria, referência, quantidades, apresentações, preços e outros dados reconhecidos são aproveitados nos campos disponíveis e nas observações do produto. O nome completo permanece nas informações de origem quando exceder o limite de 160 caracteres do catálogo. Campos de preço ausentes ficam zerados no cadastro e identificados nas observações; o preço do item continua ausente e pendente.
+
+O preço de venda de um produto novo só é preenchido quando a coluna o identifica explicitamente como preço de venda ou sugerido. VAREJO do fornecedor é preservado como modalidade de origem e não é interpretado automaticamente como preço de venda da loja. O estoque da loja não é inferido da quantidade de uma embalagem ou da disponibilidade de um fornecedor. Cadastros existentes não têm seus preços ou estoques sobrescritos.
 
 Duplicidade é calculada pelos bytes e pelo fornecedor. Uma tentativa anterior com FALHA permite reenviar o mesmo arquivo, por exemplo após corrigir a instalação do OCR. Fotos e PDFs diferentes do mesmo documento não são considerados arquivos idênticos.
 
@@ -58,6 +71,8 @@ productId pode ser null para manter a associação pendente. Quantidade null é 
 
 Preços aceitam duas casas decimais e quantidades três. Referência aceita 80 caracteres, descrição 300, unidade 30 e embalagem/modalidade 100.
 
+`category` é opcional no PUT, com até 100 caracteres. Quando não houver produto selecionado, o salvamento pode localizar ou criar o cadastro a partir dos dados corrigidos. Salvar a conferência mantém as validações; campos obrigatórios ausentes continuam pendentes.
+
 Itens lidos por OCR ou pela tabela genérica começam com `reviewRequired=true`. O PUT representa a conferência explícita e limpa esse bloqueio; o cliente deve enviar todos os campos após a revisão. Um vínculo de produto reutilizado automaticamente não dispensa essa conferência. O POST de confirmação continua ignorando itens com erros.
 
 O vínculo confirmado manualmente é reutilizado apenas para mesmo fornecedor, referência, descrição, unidade e modalidade normalizados. Descrição divergente exige nova associação. Quando a unidade não consta do PDF original e foi completada pelo usuário, uma importação futura volta a exigir a confirmação da unidade; ela não é inferida automaticamente.
@@ -66,7 +81,7 @@ O vínculo confirmado manualmente é reutilizado apenas para mesmo fornecedor, r
 
 Os itens válidos geram registros históricos e tornam-se imutáveis. Os pendentes continuam editáveis. Confirmar novamente incorpora apenas pendências corrigidas, sem duplicar preços já confirmados.
 
-Cada novo preço é comparado com o último válido do mesmo fornecedor e apresentação comercial. Itens ausentes em uma importação intermediária não são descontinuados. Primeira ocorrência é NOVO, sem percentual. Preço de venda e estoque dos produtos não são alterados.
+Cada novo preço é comparado com o último válido do mesmo fornecedor e apresentação comercial. A comparação usa o produto interno associado, a unidade, a modalidade/embalagem e a quantidade informada. Após a conferência, mudar a referência ou descrição do fornecedor preserva a continuidade do preço. Quando várias linhas compartilham a mesma apresentação, a identificação de origem distingue as linhas. Ao concluir a importação, o sistema guarda a tabela concluída anterior do fornecedor como referência. O detalhe da importação apresenta em `absentItems` as linhas dessa tabela que deixaram de aparecer. Uma ausência não gera preço nem descontinua o produto. Se ele voltar, a comparação usa o último valor válido anterior. Primeira ocorrência é NOVO, sem percentual. Preço de venda e estoque dos produtos não são alterados.
 
 O histórico usa a ordem de confirmação, sem reordenação automática por data comercial do PDF.
 
@@ -83,6 +98,8 @@ A confirmação é transacional, com restrição de histórico único por item. 
 Logs registram início, extração, duplicidade, falha e confirmação pelo identificador. Use docker compose logs -f backend.
 
 Os bytes originais ficam no banco, inclusive nas tentativas duplicadas. Não há exclusão de importações nesta etapa.
+
+Reprocessar preserva os bytes originais e recria os itens de uma tentativa sem preços confirmados, substituindo suas correções ainda não confirmadas. A interface pede confirmação dessa substituição. Tentativas duplicadas e importações com qualquer preço já confirmado retornam 409, preservando o histórico. O cadastro automático reaproveita os produtos reconhecidos na nova extração.
 
 ## Testar
 
