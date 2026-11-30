@@ -240,6 +240,10 @@ public class ImportService {
         return new ImportView(batch, rows, absent);
     }
 
+    public List<SupplierQuote> supplierQuotes(UUID productId) {
+        return history.supplierQuotes(productId);
+    }
+
     public List<PriceHistory> history(UUID productId, UUID supplierId, UUID importId) {
         Specification<PriceHistory> filter = (root, query, builder) -> {
             var predicates = new ArrayList<jakarta.persistence.criteria.Predicate>();
