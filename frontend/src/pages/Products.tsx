@@ -55,7 +55,7 @@ export default function Products() {
         <h2 id="product-form-title">{draft.id ? 'Editar produto' : 'Novo produto'}</h2>
         {draft.imported && <p className="help">Produto cadastrado a partir de documento. Confira as informações de origem nas observações e complete os campos ausentes. Preço de venda e estoque zerados podem indicar dados não informados.</p>}
         <form onSubmit={submit}>
-          <fieldset className="fields" disabled={saving}>
+          <fieldset className="fields product-fields" disabled={saving}>
             <Field label="Código" maxLength={80} value={draft.code} onChange={e => change('code', e.target.value)} />
             <Field label="Nome *" maxLength={160} required autoFocus value={draft.name} onChange={e => change('name', e.target.value)} />
             <Field label="Categoria" maxLength={100} value={draft.category} onChange={e => change('category', e.target.value)} />

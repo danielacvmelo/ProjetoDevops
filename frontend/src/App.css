@@ -20,6 +20,7 @@ button.primary:hover { background: #1a4d32; }
 .editor { padding: 24px; margin-bottom: 24px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.product-fields { align-items: start; }
 button:disabled { cursor: not-allowed; opacity: .6; }
 .load-error { margin-bottom: 20px; }
 .field { display: grid; gap: 6px; font-size: .875rem; }
@@ -60,6 +61,7 @@ td strong { font-weight: 600; }
 .history-section { margin-top: 24px; }
 .history-section > h2, .history-section > .section-heading { padding: 20px; margin: 0; }
 .import-table { min-width: 880px; }
+.import-table .import-price { white-space: nowrap; }
 .price-table { min-width: 860px; }
 .item-error { margin: 8px 0 0; color: #962a2a; min-width: 150px; }
 details { margin-top: 8px; }
