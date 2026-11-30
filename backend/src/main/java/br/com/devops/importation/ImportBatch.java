@@ -15,6 +15,7 @@ public class ImportBatch {
     @JsonIgnore @Column(name = "file_data", nullable = false) public byte[] fileData;
     @Column(name = "created_at", nullable = false) public Instant createdAt = Instant.now();
     @Column(nullable = false, length = 20) public String status = "PENDENTE";
+    @Column(name = "comparison_import_id") public UUID comparisonImportId;
     @Column(name = "duplicate_of") public UUID duplicateOf;
     @Column(name = "item_count", nullable = false) public int itemCount;
     @Column(length = 1000) public String error = "";

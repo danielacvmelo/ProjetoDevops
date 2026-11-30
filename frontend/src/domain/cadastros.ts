@@ -9,6 +9,8 @@ export type Product = {
   stock: number
   minimumStock: number
   status: 'Ativo' | 'Inativo'
+  imported?: boolean
+  notes?: string
 }
 
 export type Supplier = { id: string; name: string; email: string; phone: string }

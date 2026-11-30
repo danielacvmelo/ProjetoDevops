@@ -11,5 +11,6 @@ public record ItemRequest(
         @NotNull @Size(max = 100) String packaging,
         @Digits(integer = 12, fraction = 3) BigDecimal quantity,
         @Digits(integer = 12, fraction = 2) BigDecimal price,
-        UUID productId) {
+        UUID productId,
+        @Size(max = 100) String category) {
 }

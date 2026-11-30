@@ -24,6 +24,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .load-error { margin-bottom: 20px; }
 .field { display: grid; gap: 6px; font-size: .875rem; }
 .field input, .field select { font-size: 1rem; }
+.field textarea { font: inherit; padding: 10px; border: 1px solid #cbd6ce; border-radius: 6px; resize: vertical; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
 .toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding: 20px; }
 .toolbar .field { flex: 1; max-width: 380px; min-width: 180px; }

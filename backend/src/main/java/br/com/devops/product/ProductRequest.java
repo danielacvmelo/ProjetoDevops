@@ -16,5 +16,6 @@ public record ProductRequest(
         @NotNull @DecimalMin("0.00") @Digits(integer = 12, fraction = 2) BigDecimal salePrice,
         @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 3) BigDecimal stock,
         @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 3) BigDecimal minimumStock,
-        @NotNull ProductStatus status) {
+        @NotNull ProductStatus status,
+        @Size(max = 4000) String notes) {
 }

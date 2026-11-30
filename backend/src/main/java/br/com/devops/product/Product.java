@@ -54,4 +54,14 @@ public class Product {
     @JsonIgnore
     @Column(name = "search_key", nullable = false, length = 400)
     public String searchKey;
+
+    @Column(nullable = false)
+    public boolean imported;
+
+    @Column(nullable = false, length = 4000)
+    public String notes = "";
+
+    @JsonIgnore
+    @Column(name = "import_key", unique = true, length = 64)
+    public String importKey;
 }

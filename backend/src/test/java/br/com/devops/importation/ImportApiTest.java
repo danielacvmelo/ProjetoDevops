@@ -132,7 +132,7 @@ class ImportApiTest {
         supplierId = create("/api/suppliers", "{\"name\":\"Outro fornecedor\"}");
         JsonNode second = upload(SupplierPdfTest.pdf(1));
         assertThat(second.at("/batch/status").asText()).isEqualTo("PENDENTE");
-        assertThat(second.get("items").get(0).get("productId").isNull()).isTrue();
+        assertThat(second.get("items").get(0).get("productId").asText()).isNotBlank().isNotEqualTo(productId);
     }
 
     @Test
@@ -193,6 +193,51 @@ class ImportApiTest {
         var record = history.findAll().stream().filter(row -> row.importId.toString().equals(second.at("/batch/id").asText()) && row.price.intValue() == 35).findFirst().orElseThrow();
         assertThat(record.previousPrice).isEqualByComparingTo("32");
         assertThat(record.percentage).isEqualByComparingTo("9.38");
+    }
+
+    private JsonNode nextTable(String edition) throws Exception {
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(SupplierPdfTest.pdf(1));
+             var output = new java.io.ByteArrayOutputStream()) {
+            pdf.getDocumentInformation().setCustomMetadataValue("edicao", edition);
+            pdf.save(output);
+            return upload(output.toByteArray());
+        }
+    }
+
+    @Test
+    void followsReviewedProductAcrossRenamesAbsenceAndReturn() throws Exception {
+        JsonNode first = nextTable("1");
+        for (JsonNode row : first.get("items")) associate(first, row, null, null);
+        confirm(first.at("/batch/id").asText());
+
+        JsonNode second = nextTable("2");
+        String secondId = second.at("/batch/id").asText();
+        ObjectNode renamed = second.at("/items/0").deepCopy();
+        renamed.put("description", "Nova descrição comercial").put("reference", "NOVA-REF");
+        associate(second, renamed, null, "35");
+        ObjectNode newPack = second.at("/items/1").deepCopy();
+        newPack.put("packaging", "Caixa");
+        associate(second, newPack, null, "0");
+        JsonNode partial = confirm(secondId);
+        assertThat(partial.at("/batch/status").asText()).isEqualTo("PARCIAL");
+        assertThat(partial.get("absentItems").size()).isZero();
+        assertThat(partial.at("/items/0/classification").asText()).isEqualTo("AUMENTOU");
+
+        associate(second, newPack, null, "45");
+        JsonNode completed = confirm(secondId);
+        assertThat(completed.at("/batch/status").asText()).isEqualTo("CONCLUIDA");
+        assertThat(completed.at("/items/1/classification").asText()).isEqualTo("NOVO");
+        assertThat(completed.get("absentItems").size()).isOne();
+        assertThat(completed.at("/absentItems/0/id")).isEqualTo(first.at("/items/1/id"));
+        assertThat(confirm(secondId).get("absentItems")).isEqualTo(completed.get("absentItems"));
+        assertThat(history.count()).isEqualTo(8);
+
+        JsonNode third = nextTable("3");
+        for (JsonNode row : third.get("items")) associate(third, row, null, null);
+        JsonNode returned = confirm(third.at("/batch/id").asText());
+        assertThat(returned.at("/items/0/classification").asText()).isEqualTo("DIMINUIU");
+        assertThat(returned.at("/items/1/classification").asText()).isEqualTo("SEM_ALTERACAO");
+        mvc.perform(get("/api/imports/" + secondId)).andExpect(jsonPath("$.absentItems.length()").value(1));
     }
 
     @Test

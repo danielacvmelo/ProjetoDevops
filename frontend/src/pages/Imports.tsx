@@ -27,6 +27,7 @@ export default function Imports() {
   const loading = batches.loading || products.loading || suppliers.loading
   const loadError = batches.error || products.error || suppliers.error
   const ready = view?.items.filter(canConfirm).length ?? 0
+  const createdProducts = new Set(view?.items.filter(item => item.productCreated).map(item => item.productId)).size
   const supplierName = (id: string) => suppliers.items.find(item => item.id === id)?.name || id
   const productName = (id: string) => products.items.find(item => item.id === id)?.name || id
 
@@ -81,6 +82,7 @@ export default function Imports() {
       setHistoryError('')
       setEditing(null)
       batches.reload()
+      products.reload()
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
       setMessage(next.batch.status === 'FALHA' || next.batch.status === 'DUPLICADA' ? 'Tentativa registrada. Confira o resultado abaixo.' : 'Documento recebido. Confira os itens antes de confirmar.')
@@ -111,6 +113,27 @@ export default function Imports() {
     }
   }
 
+  async function reprocess() {
+    if (!view || busy || editing || view.items.some(item => item.confirmed)) return
+    if (!window.confirm('Extrair novamente substituirá os itens desta tentativa e suas alterações de conferência. O arquivo original será preservado. Continuar?')) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const next = await request<ImportView>(`/imports/${view.batch.id}/reprocess`, { method: 'POST' }, 120000)
+      setView(next)
+      setRecords([])
+      setHistoryError('')
+      batches.reload()
+      products.reload()
+      setMessage('Nova extração finalizada. Confira os itens e os produtos identificados.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Não foi possível extrair novamente.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <>
     <div className="page-heading"><div><p className="breadcrumb">Compras</p><h1>Importação de documentos</h1><p>Envie PDFs ou fotos das tabelas de preços e confira os dados antes de registrar o histórico.</p></div></div>
     {loadError && <div className="load-error"><p role="alert" className="error">{loadError}</p><button type="button" disabled={busy} onClick={reload}>Tentar carregar novamente</button></div>}
@@ -122,7 +145,7 @@ export default function Imports() {
           <label className="field">Fornecedor<select required value={supplierId} onChange={e => setSupplierId(e.target.value)}><option value="">Selecione</option>{suppliers.items.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
           <label className="field">PDF, JPG ou PNG, até 10 MB<input ref={fileInput} required type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
         </fieldset>
-        <p className="help">Aceita PDFs com texto, PDFs escaneados e fotos legíveis. Fotografe a tabela inteira, de frente e sem reflexos. O processamento pode levar até dois minutos. Campos ausentes ou não reconhecidos precisam ser completados na conferência.</p>
+        <p className="help">Aceita PDFs com texto, PDFs escaneados e fotos legíveis. Os produtos reconhecidos são localizados ou cadastrados automaticamente para conferência. Fotografe a tabela inteira, de frente e sem reflexos. O processamento pode levar até dois minutos.</p>
         {!loading && !suppliers.items.length && !loadError && <p>Cadastre um fornecedor na tela Fornecedores para começar.</p>}
         <div className="form-actions"><button type="submit" className="primary" disabled={busy || !!editing || loading || !!loadError || !suppliers.items.length}>{busy ? 'Processando...' : 'Enviar documento'}</button></div>
       </form>
@@ -136,17 +159,23 @@ export default function Imports() {
         <p>Leitura: {extractionLabel(view.batch.extractionMethod)}</p>
         {view.batch.extractionWarning && <p className="help">{view.batch.extractionWarning}</p>}
         <DocumentPreview key={view.batch.id} batch={view.batch} />
+        {createdProducts > 0 && <p className="feedback">{createdProducts} produto(s) cadastrado(s) automaticamente. Complete os campos ausentes e confira os dados na tela Produtos.</p>}
         {view.batch.error && <p className="error" role="alert">{view.batch.error}</p>}
         {view.batch.duplicateOf && <p>O arquivo já foi recebido. <button type="button" disabled={busy} onClick={() => open(view.batch.duplicateOf!)}>Abrir importação original</button></p>}
         <div className="import-summary" aria-label="Resumo dos resultados">{Object.entries(summary(view.items)).map(([status, count]) => <span key={status} className={`status ${status.toLowerCase()}`}>{statusLabel(status)}: {count}</span>)}</div>
         <p className="help">Cada coluna de preço é uma modalidade separada. Confira descrição, unidade, embalagem e preço no documento original. Itens lidos de imagem precisam ser conferidos e salvos individualmente antes de confirmar. Itens confirmados não podem ser editados.</p>
-        <div className="form-actions"><button className="primary" type="button" onClick={confirm} disabled={busy || !!editing || !ready || ['FALHA', 'DUPLICADA'].includes(view.batch.status)}>Confirmar {ready} item(ns) válido(s)</button></div>
+        <div className="form-actions"><button type="button" onClick={reprocess} disabled={busy || !!editing || view.items.some(item => item.confirmed) || view.batch.status === 'DUPLICADA'}>Extrair novamente</button><button className="primary" type="button" onClick={confirm} disabled={busy || !!editing || !ready || ['FALHA', 'DUPLICADA'].includes(view.batch.status)}>Confirmar {ready} item(ns) válido(s)</button></div>
       </div>
-      {editing && <ImportItemEditor key={editing.id} item={editing} products={products.items} onBusy={setBusy} onCancel={() => setEditing(null)} onSave={next => { setView(next); setEditing(null); setMessage('Conferência salva. Confira o status antes de confirmar.'); batches.reload() }} />}
+      {!!view.absentItems?.length && <section className="panel editor">
+        <h2>Apresentações ausentes nesta tabela</h2>
+        <p>Constavam na tabela anterior concluída deste fornecedor. O último preço válido continua no histórico.</p>
+        <ul>{view.absentItems.map(item => <li key={item.id}>{item.description} · {item.unit} · {item.packaging}{item.quantity !== null && ` · Quantidade: ${item.quantity}`}{item.reference && ` · Ref. ${item.reference}`} · Último preço nessa tabela: {formatMoney(item.price!)}</li>)}</ul>
+      </section>}
+      {editing && <ImportItemEditor key={editing.id} item={editing} products={products.items} onBusy={setBusy} onCancel={() => setEditing(null)} onSave={next => { setView(next); setEditing(null); setMessage('Conferência salva. Confira o status antes de confirmar.'); batches.reload(); products.reload() }} />}
       {!!view.items.length && <div className="panel table-container"><table className="import-table"><thead><tr><th scope="col">Item do fornecedor</th><th scope="col">Apresentação</th><th scope="col">Preço</th><th scope="col">Produto interno</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead><tbody>{view.items.map(item => <tr key={item.id}>
         <td><strong>{item.description || 'Linha não reconhecida'}</strong><small>Referência: {item.reference || 'Não informada'}</small><details><summary>Ver texto extraído</summary><p className="source-line">{item.rawLine}</p></details></td>
         <td>{item.packaging || 'Não informada'}<small>Unidade: {item.unit || 'Não informada'} · Quantidade: {item.quantity === null ? 'Não informada' : item.quantity.toLocaleString('pt-BR')}</small></td>
-        <td>{item.price === null ? 'Não informado' : formatMoney(item.price)}</td><td>{item.productId ? productName(item.productId) : 'Sem associação'}</td>
+        <td>{item.price === null ? 'Não informado' : formatMoney(item.price)}</td><td>{item.productId ? productName(item.productId) : 'Aguardando identificação'}{item.productCreated && <small>Cadastro criado para conferência</small>}</td>
         <td><span className={`status ${item.classification.toLowerCase()}`}>{statusLabel(item.classification)}</span>{item.reviewRequired && !item.confirmed && <p className="help">Conferência necessária.</p>}{item.error && <p className="item-error">{item.error}</p>}{item.reviewRequired && item.extractionWarning && !item.error.includes(item.extractionWarning) && <p className="help">{item.extractionWarning}</p>}</td>
         <td>{item.confirmed ? 'Confirmado' : <button type="button" className="text-button" disabled={busy || !!editing} aria-label={`Conferir ${item.description || 'item'} ${item.packaging}`} onClick={() => { setEditing(item); setMessage('') }}>Conferir</button>}</td>
       </tr>)}</tbody></table></div>}

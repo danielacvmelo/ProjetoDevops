@@ -51,6 +51,11 @@ public class ImportController {
         return service.confirm(id);
     }
 
+    @PostMapping("/{id}/reprocess")
+    public ImportView reprocess(@PathVariable UUID id) {
+        return service.reprocess(id);
+    }
+
     @GetMapping("/history")
     public List<PriceHistory> history(@RequestParam(required = false) UUID productId,
                                      @RequestParam(required = false) UUID supplierId,
