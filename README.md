@@ -4,11 +4,15 @@ Projeto da disciplina de **DevOps** do curso de **Sistemas para Internet — UNI
 
 ## Sobre o projeto
 
-Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos preços de seus fornecedores. O sistema receberá tabelas e orçamentos em PDF, transformará seus dados em registros estruturados e permitirá comparar preços de compra ao longo do tempo.
+Aplicação web para apoiar uma loja de produtos naturais no acompanhamento dos preços de seus fornecedores. O sistema recebe tabelas e orçamentos, transforma seus dados em registros estruturados e permite comparar preços de compra ao longo do tempo. A API aceita PDF, JPG e PNG, incluindo OCR para documentos escaneados e imagens.
 
 Além da aplicação funcional, o projeto contempla práticas de DevOps: versionamento com Git, colaboração por Pull Requests, testes automatizados, integração contínua, containers e logs de processamento.
 
-**Status:** estrutura inicial do frontend criada. As funcionalidades de negócio e o backend ainda serão implementados.
+**Status:** cadastros, envio e conferência de PDFs e imagens, associação de itens, confirmação de preços e consulta de histórico disponíveis no frontend e integrados à API Java. O backend inclui validações, migrações e configuração para PostgreSQL.
+
+O backend oferece OCR local com Tesseract. A tela **Importar documentos** aceita PDF, JPG, JPEG e PNG, permite visualizar o arquivo original e exige a conferência dos campos reconhecidos por OCR antes de entrar no histórico. Consulte [Reconhecimento de documentos](docs/ocr-documentos.md) para limites, instalação e testes.
+
+Produtos reconhecidos são localizados ou cadastrados automaticamente com as informações disponíveis, incluindo referências, unidade, categoria e preços de origem quando identificados. Os novos cadastros ficam inativos para conferência e complemento na tela Produtos. Os dados de apresentações e quantidades ficam preservados nas observações, sem movimentar o estoque da loja. Importações sem preços confirmados podem ser extraídas novamente após uma correção de leitura.
 
 ## Funcionalidades previstas
 
@@ -16,7 +20,7 @@ Além da aplicação funcional, o projeto contempla práticas de DevOps: version
 
 - Cadastrar, consultar e editar produtos, incluindo unidade, preços e dados básicos de estoque.
 - Cadastrar e consultar fornecedores.
-- Enviar PDFs associados a um fornecedor e registrar cada tentativa de importação.
+- Enviar PDFs e imagens associados a um fornecedor e registrar cada tentativa de importação.
 - Extrair referência, descrição, unidade/embalagem, quantidade e preço, quando disponíveis.
 - Exibir os itens extraídos para conferência, correção e identificação de pendências.
 - Associar os itens dos fornecedores aos produtos internos e reutilizar vínculos confirmados.
@@ -35,9 +39,9 @@ Além da aplicação funcional, o projeto contempla práticas de DevOps: version
 
 ## Fluxo de uso
 
-1. Cadastrar fornecedores e produtos internos.
-2. Selecionar um fornecedor e enviar seu PDF.
-3. Conferir os dados extraídos, corrigir inconsistências e associar os itens aos produtos.
+1. Cadastrar fornecedores; produtos internos existentes podem ser aproveitados automaticamente.
+2. Selecionar um fornecedor e enviar seu PDF ou imagem da tabela de preços.
+3. Conferir os dados extraídos e os produtos localizados ou cadastrados automaticamente, completar campos e corrigir associações quando necessário.
 4. Confirmar os itens válidos, preservando o histórico e identificando as pendências.
 5. Importar uma tabela posterior do mesmo fornecedor.
 6. Consultar as variações de preços e os registros históricos.
@@ -93,7 +97,13 @@ O ambiente local será executado com Docker Compose.
 
 ## Execução e testes
 
-As instruções para executar e verificar o frontend estão em [frontend/README.md](frontend/README.md). O backend e o ambiente com Docker Compose serão adicionados nas próximas etapas.
+O Docker Compose executa o frontend, a API e o PostgreSQL. Com Docker instalado e em execução, copie `.env.example` para `.env` se ele ainda não existir, defina `DB_PASSWORD` e execute na raiz:
+
+```powershell
+docker compose up --build -d --wait --wait-timeout 180
+```
+
+Acesse **http://localhost:8088**. O passo a passo, os logs e a verificação de persistência estão em [Execução com Docker](docs/execucao-docker.md). As instruções para desenvolvimento e testes fora dos containers estão em [frontend/README.md](frontend/README.md) e [backend/README.md](backend/README.md).
 
 O ambiente deverá usar variáveis de ambiente para configurações de banco, portas e demais parâmetros. O arquivo `.env.example` documentará as variáveis necessárias, sem credenciais reais. Segredos não devem ser versionados.
 
@@ -104,7 +114,9 @@ Os testes automatizados deverão cobrir, no mínimo:
 - Preço zero ou ausente.
 - Associação pendente.
 
-O pipeline do GitHub Actions executará build e testes em push e/ou Pull Request, sendo reprovado quando alguma dessas etapas falhar.
+O workflow [Build e testes](.github/workflows/ci.yml) executa testes e builds do frontend e backend em pushes e Pull Requests. Falhas reprovam a execução. Os comandos, artifacts e limites estão documentados em [Integração contínua](docs/integracao-continua.md).
+
+O roteiro para conferir o sistema completo no navegador está em [Testes finais](docs/testes-finais.md).
 
 ## Demonstração final prevista
 
